@@ -39,6 +39,8 @@ class Color {
   constructor(c) { this.c = c; }
   copy() { return this; }
   lerp() { return this; }
+  setHex(c) { this.c = c; return this; }
+  set(c) { this.c = c; return this; }
 }
 class Obj3D {
   constructor() {
@@ -99,7 +101,10 @@ class Ray {
 function dummyGeo() { return { dispose() {} }; }
 class Mat {
   constructor(opts) {
-    Object.assign(this, { color: new Color(0), opacity: 1, emissive: new Color(0) }, opts || {});
+    const o = Object.assign({}, opts || {});
+    if (typeof o.color !== 'object' || o.color === null) o.color = new Color(o.color || 0);
+    if (typeof o.emissive !== 'object' || o.emissive === null) o.emissive = new Color(o.emissive || 0);
+    Object.assign(this, { color: new Color(0), opacity: 1, emissive: new Color(0) }, o);
   }
   dispose() {}
 }

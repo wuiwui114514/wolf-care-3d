@@ -48,6 +48,11 @@
   let foodHideTimer = 0;
   let toyCooldown = 0;
   let toyReleasedAt = -99;
+
+  // --- autonomous behaviour: he does little things on his own ---
+  let idleTimer = 6;          // countdown to the next spontaneous action
+  let idleAction = null;       // { type, t, duration, ... }
+  let idleTalkTimer = 8;
   let sleepTravel = null;   // { x, z, t }
   let walkTarget = null;    // { x, z } tap-to-walk
   let introTimer = 1.2;     // seconds until the intro line (works even without setTimeout)
@@ -325,6 +330,7 @@
   }
 
   function performLove(customLine, particlePos) {
+    idleAction = null;
     if (isSleeping) {
       isSleeping = false;
       wolf.setState('idle', 0);
@@ -343,6 +349,7 @@
   }
 
   function performHit() {
+    idleAction = null;
     if (isSleeping) {
       isSleeping = false;
       elSleepBtn.classList.remove('active');
@@ -364,6 +371,7 @@
   }
 
   function performEat(foodType) {
+    idleAction = null;
     if (isSleeping) wakeUp();
     closeFoodDrawer();
     const rewards = {
@@ -651,6 +659,7 @@
   }, { passive: false });
 
   function handleTap(clientX, clientY) {
+    idleAction = null;
     setNdc(clientX, clientY);
     const wolfHit = hitWolf();
     if (wolfHit) {
@@ -876,6 +885,61 @@
       if (['walk', 'chase', 'walkHelping'].includes(wolf.getState())) wolf.setState('idle', 0);
     }
 
+    // --- spontaneous little actions when left alone ---
+    const playerBusy = mode !== null || !!walkTarget || isSleeping || activeEvent || bubbleTyping;
+    if (idleAction) {
+      idleAction.t += dt;
+      const a = idleAction;
+      if (a.type === 'patrol') {
+        // small trot to a random spot, then stop
+        const d = moveToward(wolfPos, a.x, a.z, 1.7, dt);
+        wolf.setState('walk', 0);
+        wolf.walkPhase += dt * 1.8;
+        if (d < 0.08 || a.t > 4.5) { idleAction = null; wolf.setState('idle', 0); idleTimer = 5 + Math.random() * 7; }
+      } else if (a.type === 'spin') {
+        wolf.setState('shy', 0);
+        wolfYaw += dt * 7;
+        if (a.t > 0.9) { idleAction = null; wolf.setState('idle', 0); idleTimer = 6 + Math.random() * 8; }
+      } else if (a.type === 'scratch') {
+        wolf.setState('scratch', 0);
+        if (a.t < 0.1) window.WolfAudio.playWhine();
+        if (a.t > 1.6) {
+          idleAction = null; wolf.setState('idle', 0); idleTimer = 7 + Math.random() * 8;
+          room.spawnParticles('star', new THREE.Vector3(wolfPos.x, 1.0, wolfPos.z), 3);
+          line('耳朵好痒……啊，被看到挠耳朵了，好丢脸……', 'hum');
+        }
+      } else if (a.type === 'yawn') {
+        wolf.setState('yawn', 0);
+        if (a.t > 1.8) {
+          idleAction = null; wolf.setState('idle', 0); idleTimer = 6 + Math.random() * 8;
+          line('呼啊……啊啾！抱歉，打哈欠被你看到了……', 'hum');
+        }
+      } else if (a.type === 'sit') {
+        wolf.setState('sit', 0);
+        if (a.t > 2.6) {
+          idleAction = null; wolf.setState('idle', 0); idleTimer = 6 + Math.random() * 8;
+          if (Math.random() < 0.5) line(pick(DIALOGUES.sit), 'hum');
+        }
+      }
+    } else {
+      idleTimer -= dt;
+      if (idleTimer <= 0 && !playerBusy && wolf.getState() === 'idle' && toyCooldown <= 0) {
+        const roll = Math.random();
+        if (roll < 0.4) {
+          idleAction = { type: 'patrol', t: 0, x: rand(-2.3, 2.3), z: rand(-1.8, 1.8) };
+          if (Math.random() < 0.3) line('巡逻巡逻……嗯，没有东西需要我帮忙的吧？', 'hum');
+        } else if (roll < 0.58) {
+          idleAction = { type: 'scratch', t: 0 };
+        } else if (roll < 0.72) {
+          idleAction = { type: 'yawn', t: 0 };
+        } else if (roll < 0.86) {
+          idleAction = { type: 'spin', t: 0 };
+        } else {
+          idleAction = { type: 'sit', t: 0 };
+        }
+      }
+    }
+
     wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
     wolf.root.rotation.y = wolfYaw;
   }
@@ -951,7 +1015,9 @@
 
     // idle chatter
     if (!isSleeping && mode !== 'carry' && !bubbleTyping && bubbleVisibleT <= 0) {
-      if (nowSec - lastInteract > 22 && Math.random() < dt * 0.05) {
+      idleTalkTimer -= dt;
+      if (nowSec - lastInteract > 16 && idleTalkTimer <= 0) {
+        idleTalkTimer = 12 + Math.random() * 10;
         lastInteract = nowSec;
         line(pick(DIALOGUES.idle), 'hum');
       }

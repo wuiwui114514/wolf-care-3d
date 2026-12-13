@@ -376,7 +376,8 @@ window.createWolfModel = function () {
       stateTimer -= dt;
       if (stateTimer <= 0 && state !== 'sleep' && state !== 'idle') state = 'idle';
     }
-    sitT = state === 'sleep' ? Math.min(1, sitT + dt * 4) : Math.max(0, sitT - dt * 3);
+    const wantLow = state === 'sleep' || state === 'sit';
+    sitT += ((wantLow ? 1 : 0) - sitT) * Math.min(1, dt * 5);
 
     blinkT -= dt;
     const blinking = blinkT <= 0.09;
@@ -486,6 +487,31 @@ window.createWolfModel = function () {
       t.headRX = 0.25; t.lidY = 0.7; t.earDroop = 0.4;
       t.lShX = 0.2; t.rShX = 0.2; t.lElX = -0.55; t.rElX = -0.55;
       blushTarget = 0.6;
+    } else if (state === 'scratch') {
+      // raises a hind leg to scratch an ear, head tilting happily
+      const s = Math.sin(elapsed * 12);
+      t.bodyRZ = s * 0.05;
+      t.headRZ = -0.16; t.headRX = -0.12;
+      t.rHipX = -0.9; t.rKneeX = 1.1; t.rShX = -1.5; t.rShZ = 0.35;
+      t.lShX = -0.2; t.lShZ = -0.3;
+      t.earDroop = -0.1; t.lidY = 0.6;
+      wagAmp = 0.3; wagSpeed = 8;
+    } else if (state === 'yawn') {
+      t.headRX = -0.25;
+      chompOpen = Math.min(1, Math.sin(elapsed * 3) * 2);
+      chomp.visible = chompOpen > 0.2;
+      chomp.scale.setScalar(0.6 + chompOpen * 0.9);
+      t.lidY = 1.0; t.earDroop = 0.3;
+      t.lShX = -0.4; t.rShX = -0.4; t.lElX = -0.6; t.rElX = -0.6;
+      wagAmp = 0.08;
+    } else if (state === 'sit') {
+      // bottom on the floor, forelegs straight, front feet forward
+      t.lHipX = -1.15; t.rHipX = -1.15;
+      t.lKneeX = 1.35; t.rKneeX = 1.35;
+      t.lShX = -0.2; t.rShX = -0.2;
+      t.lidY = 0.8; t.browTilt = 0.42;
+      t.headRX = 0.04;
+      wagAmp = 0.22; wagSpeed = 2.6;
     }
 
     if (stats && state !== 'sleep') {
@@ -497,7 +523,7 @@ window.createWolfModel = function () {
     }
 
     const k = Math.min(1, dt * 9);
-    body.position.y = 0.32 + t.bodyY + hopY - sitT * 0.06;
+    body.position.y = 0.32 + t.bodyY + hopY - sitT * 0.13;
     body.rotation.x = t.bodyRX;
     body.rotation.z = t.bodyRZ;
     squash += (0 - squash) * Math.min(1, dt * 7);
