@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#141724" />
+  <title>胆小狼警官 · 3D Q版养成</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Floating speech bubble anchored to the wolf's head -->
+  <div id="world-bubble" class="world-bubble hidden">
+    <div class="wb-sfx" id="wb-sfx"></div>
+    <div class="wb-text" id="wb-text"></div>
+  </div>
+
+  <div id="ui-layer">
+    <!-- Top HUD -->
+    <div class="top-hud interactive">
+      <div class="header-row">
+        <div class="char-badge">
+          <div class="char-avatar">🐺</div>
+          <div class="char-title">
+            <div class="char-name">
+              <span>胆小狗警</span>
+              <span class="mood-tag" id="mood-tag">谦虚胆小</span>
+            </div>
+            <div class="char-trait">总把别人的错和活往自己身上揽</div>
+          </div>
+        </div>
+        <div class="top-tools">
+          <button class="icon-btn" id="btn-cam" title="视角与操作" aria-label="视角与操作">🎥</button>
+          <button class="icon-btn" id="btn-sound" title="开关音效" aria-label="开关音效">🔊</button>
+          <button class="icon-btn" id="btn-help" title="玩法说明" aria-label="玩法说明">❔</button>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-item">
+          <div class="stat-label-row"><span>🍖 饱食</span><span class="stat-val" id="stat-hunger-val">72</span></div>
+          <div class="stat-bar"><div class="stat-fill" id="stat-hunger-bar"></div></div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label-row"><span>⚡ 体力</span><span class="stat-val" id="stat-energy-val">78</span></div>
+          <div class="stat-bar"><div class="stat-fill" id="stat-energy-bar"></div></div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label-row"><span>💕 安心</span><span class="stat-val" id="stat-trust-val">62</span></div>
+          <div class="stat-bar"><div class="stat-fill" id="stat-trust-bar"></div></div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-label-row"><span>📦 揽事</span><span class="stat-val" id="stat-burden-val">38</span></div>
+          <div class="stat-bar"><div class="stat-fill" id="stat-burden-bar"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle: burden pill + subtle tip -->
+    <div class="mid-hud">
+      <button class="burden-pill hidden interactive" id="burden-pill">
+        <span>📦 他又准备帮别人扛活/顶锅了！点击看看</span>
+      </button>
+      <div class="touch-tip" id="touch-tip">拖动他走 · 点地板让他过去 · 拖动玩具逗他追</div>
+    </div>
+
+    <!-- Bottom Controls -->
+    <div class="bottom-hud">
+      <div class="sub-drawer hidden interactive" id="food-drawer">
+        <button class="food-chip" data-food="meat">🍖 烤肉排</button>
+        <button class="food-chip" data-food="pudding">🍮 草莓布丁</button>
+        <button class="food-chip" data-food="milk">🥛 温牛奶</button>
+        <button class="food-chip" data-food="bone">🦴 骨头饼干</button>
+      </div>
+
+      <div class="action-dock interactive">
+        <button class="action-btn" data-act="love">
+          <span class="act-icon">💕</span>
+          <span class="act-name">爱</span>
+          <span class="act-sub">摸摸抱抱</span>
+        </button>
+        <button class="action-btn" data-act="hit">
+          <span class="act-icon">👋</span>
+          <span class="act-name">打</span>
+          <span class="act-sub">轻敲训斥</span>
+        </button>
+        <button class="action-btn" data-act="eat">
+          <span class="act-icon">🍖</span>
+          <span class="act-name">吃</span>
+          <span class="act-sub">投喂零食</span>
+        </button>
+        <button class="action-btn" data-act="sleep">
+          <span class="act-icon">😴</span>
+          <span class="act-name">睡</span>
+          <span class="act-sub">哄睡休息</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chore / Burden event modal -->
+  <div class="modal-backdrop hidden" id="event-modal">
+    <div class="modal-card">
+      <span class="modal-badge">📦 揽事小剧场</span>
+      <h3 class="modal-title" id="modal-title"></h3>
+      <p class="modal-desc" id="modal-desc"></p>
+      <div class="modal-actions">
+        <button class="modal-btn primary" id="modal-btn-share">
+          <span>✋ 拦住他，帮他分担</span>
+          <small>安心+14 · 揽事-18</small>
+        </button>
+        <button class="modal-btn secondary" id="modal-btn-let">
+          <span>📦 随他帮忙扛下来</span>
+          <small>揽事+16 · 体力-8</small>
+        </button>
+      </div>
+      <button class="modal-close" id="modal-btn-close" aria-label="关闭">×</button>
+    </div>
+  </div>
+
+  <!-- Help modal -->
+  <div class="modal-backdrop hidden" id="help-modal">
+    <div class="modal-card">
+      <span class="modal-badge">🎮 怎么玩</span>
+      <h3 class="modal-title">小狼警官互动指南</h3>
+      <ul class="help-list">
+        <li>👆 <b>拖动他</b>：按住他的身体拖动，他就会蹲下翻身被拎着走（他不敢反抗，只会小声"呜…"）。</li>
+        <li>👣 <b>点地板</b>：他会快步走过去；<b>点警帽/头/胸口/尾巴</b> 是不同的害羞反应。</li>
+        <li>🔴 <b>拖动红色玩具</b>：他会摇着尾巴追上来抓，抓到会"汪！"一声开心地跳。</li>
+        <li>💕 <b>爱</b>：摸头/摸胸口/摸尾巴都会安心脸红，尾巴摇成螺旋桨。</li>
+        <li>👋 <b>打</b>：他会以为又是自己做错了，缩起来道歉，揽事值上升。</li>
+        <li>🍖 <b>吃</b>：选一种零食投喂，吃小口、还会想分给别人。</li>
+        <li>😴 <b>睡</b>：他会走到床边躺下，说梦话把别人没做完的活都揽了。</li>
+        <li>📦 右后角的杂物堆是他揽来的"别人的活"，点它可以拦下他。</li>
+        <li>🖱 双指缩放 / 空白处拖动旋转视角，横屏竖屏都支持。</li>
+      </ul>
+      <button class="modal-btn primary full" id="help-btn-ok">知道啦</button>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/wolfModel.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
