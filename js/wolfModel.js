@@ -225,8 +225,8 @@ window.createWolfModel = function () {
     eyeG.add(shine2);
 
     const lid = part(sphere(0.088, 12), M.furMid, 'head', eyeG);
-    lid.position.y = 0.14;
-    lid.scale.set(1.08, 0.12, 0.62);
+    lid.position.y = 0.05;
+    lid.scale.set(1.08, 0.3, 0.62);
     lid.castShadow = false;
     lids.push(lid);
 
@@ -369,7 +369,7 @@ window.createWolfModel = function () {
   }
   function setCarrying(v) { box.visible = !!v; }
   function jump(strength) { hopVel = 1.5 * (strength || 1); }
-  function reactHit() { squash = -0.3; hopVel = 0.9; }
+  function reactHit() { squash = 0.35; hopVel = 0.9; } // squash flat, then spring back
 
   function update(dt, elapsed, stats) {
     if (stateTimer > 0) {
@@ -397,7 +397,7 @@ window.createWolfModel = function () {
     t.rShX = 0.05; t.rShZ = 0.28; t.rElX = -0.18;
     t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0; t.rKneeX = 0;
     t.earDroop = 0.06;
-    t.lidY = blinking ? 1.2 : 0.12;
+    t.lidY = blinking ? 1.25 : 0.3;
     t.browTilt = 0.3;
     let chompOpen = 0, blushTarget = 0;
     let wagAmp = 0.16, wagSpeed = 2, tailCurl = 0.35, tailDroop = 0;
@@ -408,13 +408,13 @@ window.createWolfModel = function () {
       const slow = Math.sin(elapsed * 1.4);
       t.headRX = 0.28 + slow * 0.02; t.headRZ = 0.18; t.headRY = 0.08;
       t.bodyRX = 0.02; t.bodyY = slow * 0.01;
-      t.lidY = 1.25; t.earDroop = 0.45;
+      t.lidY = 1.3; t.earDroop = 0.45;
       t.lShX = -0.55; t.rShX = -0.45; t.lShZ = -0.18; t.rShZ = 0.18;
       t.lHipX = -0.65; t.rHipX = -0.5; t.lKneeX = 0.5; t.rKneeX = 0.4;
       wagAmp = 0.03; tailDroop = 0.4;
     } else if (state === 'love') {
       t.headRX = -0.1; t.headRZ = 0.18 + Math.sin(elapsed * 3.5) * 0.03;
-      t.lidY = 0.7; t.browTilt = 0.1; t.earDroop = -0.14;
+      t.lidY = 0.85; t.browTilt = 0.1; t.earDroop = -0.14;
       t.lShX = -0.75; t.lShZ = -0.45; t.lElX = -1.15;
       t.rShX = -0.3; t.rShZ = 0.3; t.rElX = -0.85;
       t.bodyRZ = Math.sin(elapsed * 2.2) * 0.05;
@@ -425,7 +425,7 @@ window.createWolfModel = function () {
       const tremble = Math.sin(elapsed * 42) * 0.03;
       t.bodyRX = 0.32; t.bodyRZ = tremble;
       t.headRX = 0.28; t.headRZ = -0.08 + tremble * 2;
-      t.lidY = 1.15; t.browTilt = 0.6; t.earDroop = 0.8;
+      t.lidY = 1.3; t.browTilt = 0.6; t.earDroop = 0.8;
       t.lShX = -1.35; t.lShZ = -0.55; t.lElX = -1.4;
       t.rShX = -1.35; t.rShZ = 0.55; t.rElX = -1.4;
       t.lHipX = -0.25; t.rHipX = -0.25; t.lKneeX = 0.4; t.rKneeX = 0.4;
@@ -434,7 +434,7 @@ window.createWolfModel = function () {
     } else if (state === 'eat') {
       const chew = Math.abs(Math.sin(elapsed * 9));
       t.headRX = 0.12 + chew * 0.1;
-      t.lidY = 0.65; t.browTilt = 0.08;
+      t.lidY = 0.75; t.browTilt = 0.08;
       t.lShX = -0.85; t.lShZ = -0.25; t.lElX = -1.1;
       t.rShX = -0.85; t.rShZ = 0.25; t.rElX = -1.1;
       chompOpen = chew;
@@ -447,7 +447,7 @@ window.createWolfModel = function () {
       t.headRX = 0.1; t.browTilt = 0.4; t.earDroop = 0.16;
       t.lShX = -0.95; t.lShZ = -0.18; t.lElX = -0.85;
       t.rShX = -0.95; t.rShZ = 0.18; t.rElX = -0.85;
-      t.lidY = 0.55;
+      t.lidY = 0.72;
       if (state === 'walkHelping') {
         const p = walkPhase * Math.PI * 2;
         t.lHipX = Math.sin(p) * 0.5; t.rHipX = -Math.sin(p) * 0.5;
@@ -465,7 +465,7 @@ window.createWolfModel = function () {
       t.lHipX = Math.sin(p) * 0.8; t.rHipX = -Math.sin(p) * 0.8;
       t.lKneeX = Math.max(0, -Math.cos(p)) * 0.7;
       t.rKneeX = Math.max(0, Math.cos(p)) * 0.7;
-      t.lidY = 0.75;
+      t.lidY = 0.85;
       wagAmp = 0.32; wagSpeed = 10;
     } else if (state === 'walk') {
       const p = walkPhase * Math.PI * 2;
@@ -480,11 +480,11 @@ window.createWolfModel = function () {
       t.bodyRX = -0.06;
       t.lShX = 0.85; t.rShX = 0.85; t.lShZ = -0.1; t.rShZ = 0.1;
       t.lHipX = 0.35; t.rHipX = -0.3; t.lKneeX = 0.3; t.rKneeX = 0.25;
-      t.earDroop = 0.5; t.lidY = 0.8; t.headRX = 0.15;
+      t.earDroop = 0.5; t.lidY = 0.95; t.headRX = 0.15;
       blushTarget = 0.35;
       wagAmp = 0.06; tailDroop = 0.3;
     } else if (state === 'shy') {
-      t.headRX = 0.25; t.lidY = 0.7; t.earDroop = 0.4;
+      t.headRX = 0.25; t.lidY = 0.8; t.earDroop = 0.4;
       t.lShX = 0.2; t.rShX = 0.2; t.lElX = -0.55; t.rElX = -0.55;
       blushTarget = 0.6;
     } else if (state === 'scratch') {
@@ -494,14 +494,14 @@ window.createWolfModel = function () {
       t.headRZ = -0.16; t.headRX = -0.12;
       t.rHipX = -0.9; t.rKneeX = 1.1; t.rShX = -1.5; t.rShZ = 0.35;
       t.lShX = -0.2; t.lShZ = -0.3;
-      t.earDroop = -0.1; t.lidY = 0.6;
+      t.earDroop = -0.1; t.lidY = 0.75;
       wagAmp = 0.3; wagSpeed = 8;
     } else if (state === 'yawn') {
       t.headRX = -0.25;
       chompOpen = Math.min(1, Math.sin(elapsed * 3) * 2);
       chomp.visible = chompOpen > 0.2;
       chomp.scale.setScalar(0.6 + chompOpen * 0.9);
-      t.lidY = 1.0; t.earDroop = 0.3;
+      t.lidY = 1.15; t.earDroop = 0.3;
       t.lShX = -0.4; t.rShX = -0.4; t.lElX = -0.6; t.rElX = -0.6;
       wagAmp = 0.08;
     } else if (state === 'sit') {
@@ -509,7 +509,7 @@ window.createWolfModel = function () {
       t.lHipX = -1.15; t.rHipX = -1.15;
       t.lKneeX = 1.35; t.rKneeX = 1.35;
       t.lShX = -0.2; t.rShX = -0.2;
-      t.lidY = 0.8; t.browTilt = 0.42;
+      t.lidY = 0.9; t.browTilt = 0.42;
       t.headRX = 0.04;
       wagAmp = 0.22; wagSpeed = 2.6;
     }

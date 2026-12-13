@@ -134,6 +134,35 @@ window.WolfAudio = (function () {
       tone(440, 0.12, 'sine', 0.07, 0);
       tone(554.37, 0.16, 'sine', 0.07, 0.11);
     },
+    // heavy clonk for the brick / pan
+    playBonk: () => {
+      tone(120, 0.16, 'square', 0.2, 0, 45);
+      tone(300, 0.1, 'triangle', 0.12, 0.02, 90);
+      bark(700, 0.14, 0.09, 0.3);
+    },
+    // paper whack: short noise-ish swat
+    playPaper: () => {
+      tone(220, 0.05, 'square', 0.07, 0, 160);
+      tone(180, 0.05, 'square', 0.06, 0.07, 130);
+      tone(260, 0.04, 'square', 0.05, 0.14, 190);
+    },
+    // water gun: bubbly squirt
+    playSplash: () => {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(1800, now + 0.18);
+      osc.frequency.exponentialRampToValueAtTime(500, now + 0.38);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.06, now + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.4);
+      osc.connect(gain); gain.connect(c.destination);
+      osc.start(now); osc.stop(now + 0.42);
+    },
     playStep: () => {
       tone(150 + Math.random() * 40, 0.035, 'triangle', 0.018);
     }

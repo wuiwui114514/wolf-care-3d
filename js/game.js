@@ -150,6 +150,51 @@
     ]
   };
 
+  // ---- bonk tools: pick one, then whack him with it ----
+  const WEAPONS = {
+    hand: {
+      label: '👋 徒手拍', trust: 12, energy: 6, burden: 9, shake: 0.2,
+      sound: 'playHit', particle: 'hit', particleCount: 5, swing: null,
+      lines: DIALOGUES.hit
+    },
+    brick: {
+      label: '🧱 板砖', trust: 22, energy: 14, burden: 14, shake: 0.55,
+      sound: 'playBonk', particle: 'hit', particleCount: 10, swing: 'brick',
+      lines: [
+        '呜哇！！板、板砖?!为什么随身带着这种东西啊！…对不起，我这就去反省！',
+        '呜嗯…头上好痛……是不是我在梦里也偷懒了？对不起对不起！',
+        '嗷呜……砖头都搬家了，回头我把仓库也重新码一遍！'
+      ]
+    },
+    pan: {
+      label: '🍳 平底锅', trust: 18, energy: 12, burden: 12, shake: 0.45,
+      sound: 'playBonk', particle: 'star', particleCount: 9, swing: 'pan',
+      lines: [
+        '哐——！！耳朵嗡嗡的…锅、锅子是不是被我敲凹了？我待会去买新的赔！',
+        '呜哇…眼前有小星星…对不起！今天晚饭我来洗一百个盘子！',
+        '嗷…这声音好响…隔壁小队要不要紧？我去道歉！'
+      ]
+    },
+    paper: {
+      label: '📰 报纸卷', trust: 8, energy: 4, burden: 7, shake: 0.12,
+      sound: 'playPaper', particle: 'star', particleCount: 5, swing: 'paper',
+      lines: [
+        '啪！…呜…报纸卷其实一点都不痛…所以请、请用力一点也没关系…咦，我在说什么啊。',
+        '呜…像被教官训话一样……我错了我错了，马上写检讨！',
+        '啪嗒…纸屑掉了一地…对不起，我马上打扫！'
+      ]
+    },
+    squirt: {
+      label: '🔫 水枪', trust: 6, energy: 8, burden: 5, shake: 0.08,
+      sound: 'playSplash', particle: 'star', particleCount: 7, swing: 'squirt',
+      lines: [
+        '咿呀——！水、水好冰！毛都湿透了……呜，等我甩干，别拍下来！',
+        '嗷呜…湿答答的…对不起！我这就去阳台罚站滴水！',
+        '抖抖抖…啊，水甩到你了吗？对不起对不起！'
+      ]
+    }
+  };
+
   const BURDEN_EVENTS = [
     { title: '巡逻队的积压报告', desc: '隔壁小队把 12 份逾期报告全堆在门口偷懒去了。狼警官正悄悄把箱子往自己怀里抱，小声嘟囔着："大家一定很累了，这些本来也该我顺手检查的……"' },
     { title: '打翻的咖啡与黑锅', desc: '同事不小心把咖啡泼到了值班表上，却慌张地跑开了。狼警官正拿抹布跪地猛擦，准备等长官来时主动说是自己撞翻的。' },
@@ -327,6 +372,10 @@
   function closeFoodDrawer() {
     elFoodDrawer.classList.add('hidden');
     elEatBtn.classList.remove('active');
+    if (elWeaponDrawer) {
+      elWeaponDrawer.classList.add('hidden');
+      elHitBtn.classList.remove('active');
+    }
   }
 
   function performLove(customLine, particlePos) {
@@ -348,7 +397,7 @@
     updateUI();
   }
 
-  function performHit() {
+  function performHit(weapon) {
     idleAction = null;
     if (isSleeping) {
       isSleeping = false;
@@ -357,16 +406,21 @@
       elSleepBtn.querySelector('.act-sub').textContent = '哄睡休息';
       resetCamera();
     }
+    closeWeaponDrawer();
     closeFoodDrawer();
     room.hideFoodProp();
     wolf.setState('hit', 2.6);
     wolf.reactHit();
-    stats.trust = clamp(stats.trust - 12);
-    stats.energy = clamp(stats.energy - 6);
-    stats.burden = clamp(stats.burden + 9); // he blames himself even more
-    cameraShake = 0.2;
-    room.spawnParticles('hit', new THREE.Vector3(wolfPos.x, 0.85, wolfPos.z + 0.2), 5);
-    line(pick(DIALOGUES.hit), 'yelp');
+    const w = WEAPONS[weapon] || WEAPONS.hand;
+    stats.trust = clamp(stats.trust - w.trust);
+    stats.energy = clamp(stats.energy - w.energy);
+    stats.burden = clamp(stats.burden + w.burden); // he blames himself even more
+    cameraShake = w.shake;
+    window.WolfAudio[w.sound]();
+    const hitPos = new THREE.Vector3(wolfPos.x, 0.85, wolfPos.z + 0.2);
+    room.spawnParticles(w.particle, hitPos, w.particleCount);
+    if (w.swing) room.swingWeapon(w.swing);
+    say(pick(w.lines), pick(SFX.yelp));
     updateUI();
   }
 
@@ -383,10 +437,10 @@
     const r = rewards[foodType] || rewards.meat;
     wolf.setState('eat', 3.2);
     room.showFoodProp(foodType);
-    // show food at his chest, slightly in front
+    // food floats right at his mouth
     const fx = wolfPos.x + Math.sin(wolfYaw) * 0.45;
     const fz = wolfPos.z + Math.cos(wolfYaw) * 0.45;
-    room.foodGroup.position.set(fx, 1.0, fz);
+    room.foodGroup.position.set(fx, 0.78, fz);
     foodHideTimer = 3.2;
 
     stats.hunger = clamp(stats.hunger + r.hunger);
@@ -477,14 +531,30 @@
   elHelpModal.addEventListener('click', (e) => { if (e.target === elHelpModal) elHelpModal.classList.add('hidden'); });
 
   // ---------------- BUTTONS ----------------
+  const elWeaponDrawer = $('weapon-drawer');
+  const elHitBtn = document.querySelector('[data-act="hit"]');
+
+  function closeWeaponDrawer() {
+    elWeaponDrawer.classList.add('hidden');
+    elHitBtn.classList.remove('active');
+  }
   document.querySelector('[data-act="love"]').addEventListener('click', () => performLove());
-  document.querySelector('[data-act="hit"]').addEventListener('click', () => performHit());
+  elHitBtn.addEventListener('click', () => {
+    elFoodDrawer.classList.add('hidden');
+    elEatBtn.classList.remove('active');
+    elWeaponDrawer.classList.toggle('hidden');
+    elHitBtn.classList.toggle('active', !elWeaponDrawer.classList.contains('hidden'));
+  });
   elEatBtn.addEventListener('click', () => {
+    closeWeaponDrawer();
     elFoodDrawer.classList.toggle('hidden');
     elEatBtn.classList.toggle('active', !elFoodDrawer.classList.contains('hidden'));
   });
   elSleepBtn.addEventListener('click', () => toggleSleep());
 
+  document.querySelectorAll('.weapon-chip').forEach((btn) => {
+    btn.addEventListener('click', () => performHit(btn.dataset.weapon));
+  });
   document.querySelectorAll('.food-chip').forEach((btn) => {
     btn.addEventListener('click', () => performEat(btn.dataset.food));
   });
@@ -672,6 +742,29 @@
       const part = partHit.object.userData.part;
       if (part === 'bed') { toggleSleep(); return; }
       if (part === 'chores') { openBurdenEvent(); return; }
+      if (part === 'clock') {
+        room.spawnParticles('star', partHit.point, 3);
+        window.WolfAudio.playAlert();
+        const h = new Date().getHours();
+        say(h >= 23 || h < 6 ? '已经这么晚了……主人你也早点休息吧，我先去写报告。' : '现在 ' + h + ' 点多。那个……有什么需要我做的吗？！', pick(SFX.hum));
+        return;
+      }
+      if (part === 'weapon:brick' || part === 'weapon:pan' || part === 'weapon:paper' || part === 'weapon:squirt') {
+        performHit(part.split(':')[1]);
+        return;
+      }
+      if (part === 'decor') {
+        const point = partHit.point;
+        room.spawnParticles('star', point, 4);
+        window.WolfAudio.playBark();
+        const lines = [
+          '这个也擦过了！房间里的东西我每天都擦三遍的……',
+          '啊，这个……有、有什么问题吗？需要我搬走吗？',
+          '是我整理的！看、看起来还可以吗？'
+        ];
+        say(pick(lines), pick(SFX.hum));
+        return;
+      }
     }
     // tap floor -> walk there
     if (isSleeping) { wakeUp(); return; }

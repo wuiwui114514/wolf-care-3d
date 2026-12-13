@@ -303,6 +303,66 @@ window.createRoomEnvironment = function (scene) {
   toy.scale.setScalar(1.15);
   roomGroup.add(toy);
 
+  // ---------------- WEAPON RACK ( bonk tools: brick / pan / newspaper / squirts ) --------
+  const weapons = {};      // name -> { group, home:Vector3, swingT }
+  function makeWeapon(name, build, pos, yaw) {
+    const g = new THREE.Group();
+    g.position.set(pos.x, pos.y, pos.z);
+    g.rotation.y = yaw || 0;
+    g.userData.part = 'weapon:' + name;
+    build(g);
+    roomGroup.add(g);
+    weapons[name] = { group: g, home: g.position.clone(), swingT: -1 };
+    return g;
+  }
+  // brick
+  makeWeapon('brick', (g) => {
+    const b = part(new THREE.BoxGeometry(0.22, 0.09, 0.11), M(0xb05a4a, 0.9), 'weapon:brick', g);
+    b.castShadow = true;
+    for (let i = 0; i < 3; i++) {
+      const hole = part(new THREE.CylinderGeometry(0.022, 0.022, 0.115, 8), M(0x8a4438, 0.9), 'weapon:brick', g);
+      hole.rotation.z = Math.PI / 2;
+      hole.position.set(-0.06 + i * 0.06, 0, 0);
+    }
+  }, { x: 3.62, y: 0.86, z: 0.35 }, -0.4);
+  // frying pan
+  makeWeapon('pan', (g) => {
+    const p = part(new THREE.CylinderGeometry(0.14, 0.12, 0.045, 16), M(0x3d434f, 0.35, 0.65), 'weapon:pan', g);
+    p.castShadow = true;
+    const handle = part(new THREE.CylinderGeometry(0.02, 0.024, 0.17, 8), M(0x181a20, 0.5), 'weapon:pan', g);
+    handle.position.set(0.21, 0, 0);
+    handle.rotation.z = Math.PI / 2;
+    const shine = part(new THREE.CylinderGeometry(0.09, 0.09, 0.048, 14), M(0x7d8797, 0.2, 0.8), 'weapon:pan', g);
+    shine.position.y = 0.004;
+  }, { x: 3.62, y: 1.06, z: 0.05 }, 0.2);
+  // rolled newspaper
+  makeWeapon('paper', (g) => {
+    const roll = part(new THREE.CylinderGeometry(0.045, 0.045, 0.42, 10), M(0xefe9dc, 0.85), 'weapon:paper', g);
+    roll.rotation.z = Math.PI / 2;
+    roll.castShadow = true;
+    const band = part(new THREE.CylinderGeometry(0.047, 0.047, 0.06, 10), M(0xd9534f, 0.6), 'weapon:paper', g);
+    band.rotation.z = Math.PI / 2;
+    band.position.x = 0.05;
+  }, { x: 3.62, y: 0.86, z: -0.25 }, 0.1);
+  // water gun
+  makeWeapon('squirt', (g) => {
+    const bodyM = part(new THREE.CapsuleGeometry(0.05, 0.16, 6, 10), M(0x4ba3e3, 0.4), 'weapon:squirt', g);
+    bodyM.rotation.z = Math.PI / 2;
+    bodyM.castShadow = true;
+    const barrel = part(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 8), M(0x2d6da3, 0.4), 'weapon:squirt', g);
+    barrel.rotation.z = Math.PI / 2;
+    barrel.position.set(0.2, 0.01, 0);
+    const tank = part(new THREE.SphereGeometry(0.07, 10, 8), M(0x9fd8ff, 0.2, 0.1, { transparent: true, opacity: 0.8 }), 'weapon:squirt', g);
+    tank.position.set(-0.02, 0.09, 0);
+    const trigger = part(new THREE.BoxGeometry(0.02, 0.05, 0.03), M(0x22262e, 0.5), 'weapon:squirt', g);
+    trigger.position.set(0.06, -0.06, 0);
+  }, { x: 3.62, y: 1.24, z: 0.5 }, -0.1);
+  // little weapon stand (a crate shelf on the wall)
+  const rack = new THREE.Group();
+  rack.position.set(3.62, 0, 0.15);
+  roomGroup.add(rack);
+  part(new THREE.BoxGeometry(0.34, 0.05, 1.0), matWood, 'decor', rack).position.y = 0.72;
+
   // ---------------- FOOD PROP ----------------
   const foodGroup = new THREE.Group();
   foodGroup.visible = false;
@@ -332,6 +392,28 @@ window.createRoomEnvironment = function (scene) {
     foodGroup.visible = true;
   }
   function hideFoodProp() { foodGroup.visible = false; }
+
+  // ---------------- WALL CLOCK (ticking) ----------------
+  const clock = new THREE.Group();
+  clock.position.set(-0.9, 2.75, -4.95);
+  roomGroup.add(clock);
+  part(new THREE.CylinderGeometry(0.26, 0.26, 0.05, 22), matWoodDark, 'clock', clock).rotation.x = Math.PI / 2;
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.23, 22), M(0xf7f1e3, 0.5));
+  face.position.z = 0.03;
+  clock.add(face);
+  for (let i = 0; i < 12; i++) {
+    const tick = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.045, 0.005), M(0x2c2a35, 0.5));
+    const a = (i / 12) * Math.PI * 2;
+    tick.position.set(Math.sin(a) * 0.19, Math.cos(a) * 0.19, 0.033);
+    tick.rotation.z = -a;
+    clock.add(tick);
+  }
+  const handH = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.006), M(0x2c2a35));
+  handH.position.z = 0.036;
+  clock.add(handH);
+  const handM = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.19, 0.006), M(0xd9534f, 0.5));
+  handM.position.z = 0.037;
+  clock.add(handM);
 
   // ---------------- LIGHTS ----------------
   const hemi = new THREE.HemisphereLight(0xffeede, 0x2c344d, 0.85);
@@ -444,9 +526,36 @@ window.createRoomEnvironment = function (scene) {
     toy.rotation.y = Math.sin(elapsed * 0.8) * 0.4;
     toy.rotation.z = Math.sin(elapsed * 2.6) * 0.06;
 
+    // clock hands tick
+    const nowD = new Date();
+    handM.rotation.z = -(nowD.getMinutes() / 60) * Math.PI * 2;
+    handH.rotation.z = -((nowD.getHours() % 12) / 12 + nowD.getMinutes() / 720) * Math.PI * 2;
+
+    // weapon swing animations
+    for (const name in weapons) {
+      const w = weapons[name];
+      if (w.swingT >= 0) {
+        w.swingT += dt;
+        const p = w.swingT / 0.55;
+        if (p >= 1) {
+          w.group.position.copy(w.home);
+          w.group.rotation.set(0, w.group.rotation.y, 0);
+          w.swingT = -1;
+        } else {
+          // fly toward +Z and shake, then return
+          const e = Math.sin(p * Math.PI);
+          w.group.position.z = w.home.z + e * 1.6;
+          w.group.position.y = w.home.y + Math.sin(p * Math.PI * 2) * 0.18;
+          w.group.rotation.z = Math.sin(p * Math.PI * 4) * 0.35;
+        }
+      } else {
+        w.group.position.y = w.home.y + Math.sin(elapsed * 2 + w.home.z * 4) * 0.008;
+      }
+    }
+
     if (foodGroup.visible) {
       foodGroup.rotation.y = elapsed * 1.8;
-      foodGroup.position.y = 1.0 + Math.sin(elapsed * 5) * 0.03;
+      foodGroup.position.y = 0.78 + Math.sin(elapsed * 5) * 0.03;
     }
     if (marker.visible) {
       markerT -= dt;
@@ -476,6 +585,7 @@ window.createRoomEnvironment = function (scene) {
     foodGroup, toy, bed,
     bedWorld: bedLocalToWorld(0.05, 0.2),
     bedAngle: BED.angle, pilePos: PILE,
-    tablePos: { x: 2.9, z: 0.3 }, ROOM_SIZE, update
+    tablePos: { x: 2.9, z: 0.3 }, ROOM_SIZE, update,
+    swingWeapon(name) { const w = weapons[name]; if (w && w.swingT < 0) w.swingT = 0; }
   };
 };
