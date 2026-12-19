@@ -5,7 +5,6 @@
   const shell = $('episode-shell');
   const returnButton = $('series-return-game1');
   const canvas = $('episode-canvas');
-  const ctx = canvas.getContext('2d');
   const description = $('episode-description');
   const controls = $('episode-controls');
   const status = $('episode-status');
@@ -19,6 +18,11 @@
   let raf = 0;
   let lastFrame = 0;
   const held = new Set();
+  let renderer = null;
+  let exploreWorld = null;
+  let darkWorld = null;
+  let activeWorld = null;
+  let yaw = 0, pitch = 0, pointerLook = null;
   const STORE2 = 'wolf_series_episode2_v1';
   const STORE3 = 'wolf_series_episode3_v1';
 
@@ -26,7 +30,7 @@
     try { return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key) || '{}')); }
     catch (_) { return Object.assign({}, fallback); }
   }
-  let explore = readStore(STORE2, { day: 1, night: false, x: 0, z: 0, wolfX: 0, walkPhase: 0, phaseSeconds: 0, trust: 60, nightsWorked: 0, line: '午后的屋子很安静。你听见走廊尽头传来轻轻的脚步声。' });
+  let explore = readStore(STORE2, { day: 1, night: false, playerX: 0, playerZ: 5.8, yaw: 0, pitch: 0, phaseSeconds: 0, trust: 60, nightsWorked: 0, line: '午后的屋子很安静。你听见走廊尽头传来轻轻的脚步声。' });
   let dark = readStore(STORE3, { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' });
   const weapons = ['晾衣架', '木棍', '巴掌', '砖头', '木板', '平底锅', '大声责骂'];
   const keys = { ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -43,6 +47,24 @@
     meterFill.style.background = color;
   }
   function setEpisodeCopy(text) { description.textContent = text; }
+  function ensureRenderer() {
+    if (renderer) return;
+    if (!window.THREE || !window.WolfEpisodeScenes) throw new Error('3D scene library unavailable');
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio || 1));
+    renderer.shadowMap.enabled = false;
+    if (renderer.outputEncoding !== undefined && THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+    if (renderer.toneMapping !== undefined && THREE.ACESFilmicToneMapping !== undefined) renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  }
+  function syncDarkWorld() {
+    if (!darkWorld) return;
+    darkWorld.setDay(dark.day, dark.pressure);
+    darkWorld.setSelected(dark.selected);
+    if (dark.ended && dark.endingType === 'fatal') darkWorld.setFatal();
+    else if (dark.ended && dark.endingType === 'spared') darkWorld.setSpared();
+    else if (dark.knifeTaken) darkWorld.showKitchen(true);
+    else darkWorld.showRoom();
+  }
   function updateHeader() {
     if (episode === 2) {
       $('episode-number').textContent = '第二部 · 第一人称探索';
@@ -67,23 +89,45 @@
     fade.classList.add('hidden');
     overlayNote.textContent = '';
     held.clear();
-    if (episode === 2) {
-      renderExploreControls();
-      setEpisodeCopy(explore.line);
-      $('episode-help').textContent = '方向键 / WASD 或屏幕方向按钮移动；夜晚他会自动去值班。';
-    } else {
-      renderDarkControls();
-      setEpisodeCopy(dark.line);
-      $('episode-help').textContent = '剧情含压迫、恐吓与非血腥伤害暗示；可以随时回到合集。';
+    try {
+      ensureRenderer();
+      if (episode === 2) {
+        if (!exploreWorld) exploreWorld = window.WolfEpisodeScenes.createExplore();
+        activeWorld = exploreWorld;
+        yaw = explore.yaw || 0; pitch = explore.pitch || 0;
+        activeWorld.setNight(explore.night);
+        activeWorld.setCamera(Number.isFinite(explore.playerX) ? explore.playerX : 0, Number.isFinite(explore.playerZ) ? explore.playerZ : 5.8, yaw, pitch);
+        renderExploreControls();
+        setEpisodeCopy(explore.line);
+        $('episode-help').textContent = '第一人称 3D：拖动画面转向，方向键 / WASD 或屏幕按钮移动。夜晚他会自动去值班。';
+      } else {
+        if (!darkWorld) darkWorld = window.WolfEpisodeScenes.createDarkRoom();
+        activeWorld = darkWorld;
+        syncDarkWorld();
+        renderDarkControls();
+        setEpisodeCopy(dark.line);
+        $('episode-help').textContent = '3D 房间剧情：可拖动画面观察。包含压迫、恐吓与非血腥伤害暗示；可以随时返回合集。';
+      }
+      updateHeader();
+      resizeCanvas();
+    } catch (error) {
+      activeWorld = null;
+      console.error('Episode 3D could not start:', error);
+      setEpisodeCopy('这个章节需要支持 WebGL 的浏览器。请确认设备已开启硬件加速后重试。');
+      controls.innerHTML = '<button class="episode-action secondary" id="episode-webgl-retry">重新载入 3D 章节</button>';
+      controls.querySelector('#episode-webgl-retry').addEventListener('click', () => openEpisode(episode));
+      $('episode-help').textContent = '本章节使用 Three.js 实时渲染，不是 2D 预绘图。';
+      updateHeader();
+      return;
     }
-    updateHeader();
-    resizeCanvas();
     cancelAnimationFrame(raf);
     lastFrame = performance.now();
     raf = requestAnimationFrame(frame);
   }
   function backToCollection() {
+    if (episode === 2) { explore.yaw = yaw; explore.pitch = pitch; save(); }
     episode = 0;
+    activeWorld = null;
     cancelAnimationFrame(raf);
     held.clear();
     document.body.classList.remove('playing-episode', 'playing-game1');
@@ -164,11 +208,14 @@
       explore.line = '天亮了。狼警官拖着疲惫的步子回到走廊，还是先问你昨晚睡得好不好。';
       overlayNote.textContent = '新的一天 · 第 ' + explore.day + ' 天';
     }
-    save(); updateHeader(); updateExploreControls(); setEpisodeCopy(explore.line);
+    save();
+    if (activeWorld) activeWorld.setNight(explore.night);
+    updateHeader(); updateExploreControls(); setEpisodeCopy(explore.line);
   }
   function followWolf() {
     if (!explore.night) return;
-    explore.x = 0; explore.z = -0.25;
+    explore.playerX = 0; explore.playerZ = -9.2; explore.yaw = 0; explore.pitch = 0;
+    if (activeWorld) activeWorld.setCamera(explore.playerX, explore.playerZ, explore.yaw, explore.pitch);
     explore.line = '你快步跟上他。值班室亮着一盏小灯，狼警官回头看见你，耳朵稍稍放松了一点。';
     overlayNote.textContent = '你赶上了他';
     save(); setEpisodeCopy(explore.line);
@@ -176,6 +223,7 @@
   function comfortWolf() {
     if (!explore.night) return;
     explore.trust = Math.min(100, explore.trust + 8);
+    if (activeWorld) activeWorld.setComfort();
     explore.line = '你把热饮递给他，告诉他今晚可以一起值班。狼警官捧着杯子，轻轻点了点头。';
     overlayNote.textContent = '安心 +8';
     save(); updateHeader(); setEpisodeCopy(explore.line);
@@ -186,6 +234,26 @@
   });
   window.addEventListener('keyup', (event) => { if (keys[event.code]) held.delete(keys[event.code]); });
   window.addEventListener('blur', () => held.clear());
+  const episodeViewport = document.querySelector('.episode-viewport');
+  episodeViewport.addEventListener('pointerdown', (event) => {
+    if (episode !== 2 && episode !== 3) return;
+    pointerLook = { x: event.clientX, y: event.clientY };
+    if (episodeViewport.setPointerCapture) episodeViewport.setPointerCapture(event.pointerId);
+  });
+  episodeViewport.addEventListener('pointermove', (event) => {
+    if (!pointerLook || !activeWorld) return;
+    const dx = event.clientX - pointerLook.x, dy = event.clientY - pointerLook.y;
+    pointerLook = { x: event.clientX, y: event.clientY };
+    if (episode === 2) {
+      yaw -= dx * .004;
+      pitch = Math.max(-.7, Math.min(.7, pitch - dy * .003));
+      explore.yaw = yaw; explore.pitch = pitch;
+      activeWorld.setCamera(explore.playerX, explore.playerZ, yaw, pitch);
+    } else if (activeWorld.orbit) activeWorld.orbit(dx, dy);
+  });
+  const stopPointerLook = () => { pointerLook = null; };
+  episodeViewport.addEventListener('pointerup', stopPointerLook);
+  episodeViewport.addEventListener('pointercancel', stopPointerLook);
 
   function renderDarkControls() {
     if (dark.ended) { renderDarkEnding(); return; }
@@ -195,7 +263,9 @@
         <div class="episode-action-row"><button class="episode-action danger" data-dark="use" ${dark.usedToday ? 'disabled' : ''}>${dark.usedToday ? '今天已经结束互动' : dark.selected ? '使用：' + dark.selected : '先选一件物品'}</button><button class="episode-action secondary" data-dark="advance">熬过这一天 →</button></div>
         <p class="episode-control-hint">第 12 天前不会出现刀具。场景避开直接伤害画面。</p>`;
       controls.querySelectorAll('[data-weapon]').forEach((button) => button.addEventListener('click', () => {
-        dark.selected = button.dataset.weapon; save(); renderDarkControls();
+        dark.selected = button.dataset.weapon; save();
+        if (darkWorld) darkWorld.setSelected(dark.selected);
+        renderDarkControls();
       }));
       controls.querySelector('[data-dark="use"]').addEventListener('click', useDarkItem);
       controls.querySelector('[data-dark="advance"]').addEventListener('click', advanceDarkDay);
@@ -217,7 +287,9 @@
     if (dark.day !== 12 || dark.ended) return;
     dark.knifeTaken = true;
     dark.line = '你走进厨房，拉开抽屉。身后传来一声轻响——狼警官已经躲进卧室与书房之间最隐秘的角落。';
-    save(); setEpisodeCopy(dark.line); overlayNote.textContent = '第十二天 · 厨房'; renderDarkControls();
+    save(); setEpisodeCopy(dark.line); overlayNote.textContent = '第十二天 · 厨房';
+    if (darkWorld) darkWorld.showKitchen(true);
+    renderDarkControls();
   }
   function useDarkItem() {
     if (!dark.selected || dark.day >= 12 || dark.ended || dark.usedToday) return;
@@ -228,6 +300,7 @@
       ? '你提高声音责骂他。狼警官不敢回嘴，只是低下头，慢慢退向' + where + '。房间里只剩下你的回声。'
       : '你拿起' + dark.selected + '，狼警官立刻缩起肩膀，躲向' + where + '。镜头移开，只留下沉闷的声响和一段很长的沉默。';
     save(); updateHeader(); setEpisodeCopy(dark.line); overlayNote.textContent = '他不敢靠近你';
+    if (darkWorld) { darkWorld.setDay(dark.day, dark.pressure); darkWorld.setSelected(dark.selected); darkWorld.reactToPressure(dark.selected); }
     renderDarkControls();
   }
   function advanceDarkDay() {
@@ -248,6 +321,7 @@
     };
     dark.line = lines[dark.day] || '新的一天开始了。屋子安静得让人不安。';
     save(); updateHeader(); setEpisodeCopy(dark.line); overlayNote.textContent = dark.day === 12 ? '第十二天 · 最终选择' : '第 ' + dark.day + ' 天';
+    if (darkWorld) { darkWorld.setDay(dark.day, dark.pressure); darkWorld.showRoom(); }
     renderDarkControls();
   }
   function darkEnding() {
@@ -255,6 +329,7 @@
     dark.ended = true; dark.endingType = 'fatal';
     dark.line = '门在你身后轻轻合上。后来，再没有人听见狼警官的脚步声。\n\n这不是胜利，也没有人能把这十二天收回。';
     save(); updateHeader(); controls.innerHTML = '';
+    if (darkWorld) { darkWorld.showRoom(); darkWorld.setFatal(); }
     fade.classList.remove('hidden'); fade.classList.remove('fade-out');
     requestAnimationFrame(() => fade.classList.add('fade-out'));
     setTimeout(() => {
@@ -274,6 +349,7 @@
       ? '你把刀放在地上，退回门外。很久以后，狼警官终于抬起头。\n\n他没有立刻原谅你，但今晚，他还活着。'
       : '你没有打开抽屉，转身离开了房间。很久以后，狼警官才从角落里抬起头。\n\n他没有立刻原谅你，但今晚，他还活着。';
     save(); updateHeader();
+    if (darkWorld) { darkWorld.showRoom(); darkWorld.setSpared(); }
     setEpisodeCopy(dark.line); overlayNote.textContent = '另一种结局 · 仍有机会';
     controls.innerHTML = '<button class="episode-action secondary" data-dark="restart">重新开始第三部</button><button class="episode-action" data-dark="back">返回合集</button>';
     controls.querySelector('[data-dark="restart"]').addEventListener('click', restartDark);
@@ -287,134 +363,42 @@
   function restartDark() {
     dark = { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' };
     try { localStorage.removeItem(STORE3); } catch (_) {}
-    fade.classList.add('hidden'); overlayNote.textContent = ''; updateHeader(); setEpisodeCopy(dark.line); renderDarkControls();
+    fade.classList.add('hidden'); overlayNote.textContent = ''; updateHeader(); setEpisodeCopy(dark.line);
+    if (darkWorld) { darkWorld.setDay(1, 0); darkWorld.showRoom(); darkWorld.setSelected(''); }
+    renderDarkControls();
   }
 
   function resizeCanvas() {
-    if (!canvas || shell.classList.contains('hidden')) return;
+    if (!canvas || !renderer || !activeWorld || shell.classList.contains('hidden')) return;
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!rect.width || !rect.height) return;
+    renderer.setPixelRatio(Math.min(1.6, window.devicePixelRatio || 1));
+    renderer.setSize(rect.width, rect.height, false);
+    activeWorld.resize(rect.width, rect.height);
   }
   window.addEventListener('resize', resizeCanvas);
   function frame(now) {
-    if (!episode) return;
+    if (!episode || !activeWorld || !renderer) return;
     const dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
     lastFrame = now;
+    const elapsed = now / 1000;
     if (episode === 2) {
       explore.phaseSeconds = (explore.phaseSeconds || 0) + dt;
       if (explore.phaseSeconds >= (explore.night ? 24 : 42)) toggleExploreTime();
-      const speed = dt * 1.35;
-      if (held.has('left')) explore.x -= speed;
-      if (held.has('right')) explore.x += speed;
-      if (held.has('forward')) explore.z -= speed;
-      if (held.has('back')) explore.z += speed;
-      explore.x = Math.max(-1.1, Math.min(1.1, explore.x));
-      explore.z = Math.max(-0.9, Math.min(1.2, explore.z));
-      const wolfTarget = explore.night ? 0.28 : 0;
-      const remaining = wolfTarget - (explore.wolfX || 0);
-      if (Math.abs(remaining) > 0.01) {
-        explore.wolfX = (explore.wolfX || 0) + remaining * Math.min(1, dt * 0.7);
-        explore.walkPhase = (explore.walkPhase || 0) + dt * 8;
-      }
-      drawExplore();
-    } else drawDarkScene();
+      const speed = dt * 3.1;
+      const forward = (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
+      const strafe = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
+      explore.playerX += (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * speed;
+      explore.playerZ += (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * speed;
+      explore.playerX = Math.max(-3.45, Math.min(3.45, explore.playerX));
+      explore.playerZ = Math.max(-17.0, Math.min(7.2, explore.playerZ));
+      activeWorld.setCamera(explore.playerX, explore.playerZ, yaw, pitch);
+      explore.saveTimer = (explore.saveTimer || 0) + dt;
+      if (explore.saveTimer > 2) { explore.saveTimer = 0; save(); }
+    }
+    activeWorld.update(dt, elapsed, { trust: episode === 2 ? explore.trust : 20, burden: episode === 3 ? dark.pressure * 7 : 0 });
+    renderer.render(activeWorld.scene, activeWorld.camera);
     raf = requestAnimationFrame(frame);
-  }
-  function drawExplore() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const night = explore.night;
-    const sky = ctx.createLinearGradient(0, 0, 0, h);
-    sky.addColorStop(0, night ? '#111627' : '#8ec1d5');
-    sky.addColorStop(0.48, night ? '#303246' : '#f1d4ad');
-    sky.addColorStop(1, night ? '#27212a' : '#c88e69');
-    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
-    const horizon = h * 0.46;
-    ctx.fillStyle = night ? '#1c202e' : '#e7d7c3'; ctx.fillRect(0, horizon, w, h - horizon);
-    ctx.fillStyle = night ? 'rgba(255,216,143,.88)' : '#fff2c2';
-    ctx.beginPath(); ctx.arc(w * (night ? .78 : .18), h * .16, Math.min(w,h) * .045, 0, Math.PI * 2); ctx.fill();
-    // Perspective corridor / room walls
-    ctx.fillStyle = night ? '#252638' : '#b9a99c';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(w * .18, horizon); ctx.lineTo(w * .18, h); ctx.lineTo(0, h); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = night ? '#1d2030' : '#d9c8b6';
-    ctx.beginPath(); ctx.moveTo(w, 0); ctx.lineTo(w * .82, horizon); ctx.lineTo(w * .82, h); ctx.lineTo(w, h); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = night ? 'rgba(166,173,209,.18)' : 'rgba(82,66,58,.23)'; ctx.lineWidth = 2;
-    for (let i = -3; i <= 3; i++) {
-      const x = w / 2 + i * w * .19;
-      ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(w / 2 + i * w * .055, horizon); ctx.stroke();
-    }
-    for (let i = 1; i <= 5; i++) {
-      const y = horizon + (h - horizon) * Math.pow(i / 6, 1.65);
-      ctx.beginPath(); ctx.moveTo(w * .18, y); ctx.lineTo(w * .82, y); ctx.stroke();
-    }
-    // Doorway and a warmer work-room glow at night
-    const doorX = w * .5 + explore.x * w * .09;
-    ctx.fillStyle = night ? 'rgba(249,177,94,.18)' : 'rgba(255,245,208,.36)';
-    ctx.fillRect(doorX - w*.09, horizon*.25, w*.18, horizon*.78);
-    ctx.strokeStyle = night ? '#8c806f' : '#69574e'; ctx.lineWidth = Math.max(3, w * .008);
-    ctx.strokeRect(doorX - w*.09, horizon*.25, w*.18, horizon*.78);
-    ctx.fillStyle = night ? '#f0c985' : '#f2e7c9'; ctx.font = '600 ' + Math.max(12, w*.025) + 'px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(night ? '值班室' : '走廊尽头', doorX, horizon*.23);
-    if (night) {
-      const glow = ctx.createRadialGradient(doorX, horizon*.75, 2, doorX, horizon*.75, w*.3);
-      glow.addColorStop(0, 'rgba(244,176,99,.22)'); glow.addColorStop(1, 'rgba(244,176,99,0)');
-      ctx.fillStyle = glow; ctx.fillRect(0, horizon*.3, w, h*.7);
-    }
-    drawWolf(ctx, doorX + (explore.wolfX || 0) * w * .30, horizon * .95, Math.max(.55, Math.min(1.2, .7 + explore.z * .16)), night ? '#748099' : '#929cad', night ? '#f3bf71' : '#f5d987', explore.walkPhase || 0);
-    // First-person hands
-    ctx.fillStyle = night ? '#5b5262' : '#bd876d';
-    ctx.beginPath(); ctx.ellipse(w*.36, h*1.02, w*.09, h*.13, -.2, 0, Math.PI*2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(w*.64, h*1.02, w*.09, h*.13, .2, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = night ? 'rgba(12,15,26,.45)' : 'rgba(32,35,45,.18)'; ctx.fillRect(0, 0, w, 20);
-    ctx.fillStyle = night ? '#f6d38c' : '#fff'; ctx.font = '600 13px sans-serif'; ctx.textAlign = 'left';
-    ctx.fillText(night ? '夜班走廊' : '家 · 走廊', 16, 26);
-    ctx.textAlign = 'center'; ctx.fillStyle = night ? 'rgba(245,231,207,.68)' : 'rgba(40,39,42,.55)'; ctx.font = '12px sans-serif';
-    ctx.fillText(night ? '你可以跟上他，也可以陪他说说话' : '按住方向按钮探索房间', w/2, h-22);
-  }
-  function drawWolf(c, x, y, scale, fur, eye, stride) {
-    c.save(); c.translate(x, y); c.scale(scale, scale);
-    c.fillStyle = 'rgba(10,12,20,.22)'; c.beginPath(); c.ellipse(0, 5, 38, 9, 0, 0, Math.PI*2); c.fill();
-    const step = Math.sin(stride || 0) * 4;
-    c.fillStyle = '#252733';
-    c.beginPath(); c.ellipse(-10, -1 + step, 6, 10, -.08, 0, Math.PI*2); c.ellipse(10, -1 - step, 6, 10, .08, 0, Math.PI*2); c.fill();
-    c.fillStyle = fur; c.beginPath(); c.ellipse(0, -17, 25, 28, 0, 0, Math.PI*2); c.fill();
-    c.fillStyle = '#e9e4df'; c.beginPath(); c.ellipse(0, -48, 30, 26, 0, 0, Math.PI*2); c.fill();
-    c.fillStyle = fur; c.beginPath(); c.moveTo(-23,-63); c.lineTo(-36,-93); c.lineTo(-8,-72); c.closePath(); c.fill();
-    c.beginPath(); c.moveTo(23,-63); c.lineTo(36,-93); c.lineTo(8,-72); c.closePath(); c.fill();
-    c.fillStyle = '#25222a'; c.beginPath(); c.ellipse(-10,-49,3,5,0,0,Math.PI*2); c.ellipse(10,-49,3,5,0,0,Math.PI*2); c.fill();
-    c.fillStyle = eye; c.beginPath(); c.ellipse(0,-37,4,3,0,0,Math.PI*2); c.fill();
-    c.restore();
-  }
-  function drawDarkScene() {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    if (!w || !h) return;
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0c101b'); g.addColorStop(.55, '#24202a'); g.addColorStop(1, '#17131a');
-    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
-    ctx.fillStyle = 'rgba(196,143,97,.09)'; ctx.beginPath(); ctx.arc(w*.2,h*.16,w*.32,0,Math.PI*2); ctx.fill();
-    const floor = h*.7;
-    ctx.fillStyle = '#241e24'; ctx.beginPath(); ctx.moveTo(0,floor); ctx.lineTo(w*.5,h*.52); ctx.lineTo(w,h*.67); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(205,177,150,.1)'; ctx.lineWidth = 1;
-    for(let i=0;i<5;i++){const y=floor+i*(h-floor)/5;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();}
-    // Bedroom doorway; the room gets visually narrower as the pressure grows.
-    const inset = Math.min(.24, dark.pressure*.012);
-    ctx.strokeStyle = 'rgba(197,173,157,.24)'; ctx.lineWidth = 3;
-    ctx.strokeRect(w*(.2+inset),h*.13,w*(.6-2*inset),h*.66);
-    const cornerX = w*(dark.day>=8?.76:dark.day>=4?.25:.7);
-    const cornerY = h*.7;
-    if (!dark.ended || dark.endingType === 'spared') {
-      drawWolf(ctx, cornerX, cornerY, Math.max(.65,Math.min(1.1,.72+dark.pressure*.025)), '#626b7d', '#d9bc70');
-    }
-    const vignette = ctx.createRadialGradient(w/2,h/2,h*.12,w/2,h/2,h*.75);
-    vignette.addColorStop(0,'rgba(0,0,0,0)'); vignette.addColorStop(1,'rgba(0,0,0,.74)');
-    ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='rgba(242,222,206,.78)';ctx.font='600 13px sans-serif';ctx.textAlign='left';
-    ctx.fillText(dark.ended?'结局':'第 '+dark.day+' 天',16,26);
-    ctx.fillStyle='rgba(242,222,206,.55)';ctx.font='12px sans-serif';ctx.textAlign='center';
-    ctx.fillText(dark.day>=12?'角落里没有回应。':'房间里很安静。',w/2,h-22);
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) held.clear(); });
   save();

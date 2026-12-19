@@ -105,7 +105,7 @@ vm.runInContext(`
 // elements that ship with class="hidden" in index.html start hidden in the stub too
 ['event-modal', 'choice-modal', 'shop-modal', 'map-modal', 'help-modal', 'drive-bar', 'toast',
  'burden-pill', 'food-drawer', 'weapon-drawer', 'world-bubble'].forEach((id) => getEl(id).classList.add('hidden'));
-for (const f of ['js/audio.js', 'js/wolfModel.js', 'js/room.js', 'js/zones.js', 'js/game.js']) {
+for (const f of ['js/audio.js', 'js/wolfModel.js', 'js/room.js', 'js/zones.js', 'js/game.js', 'js/episodeScenes3d.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 }
 
@@ -326,6 +326,56 @@ auditWolf('street');
   if (sz.y > sz.z - 0.3) { problems++; console.log('  PROBLEM: sleeping pose is not lying flat (y=' + sz.y.toFixed(2) + ' z=' + sz.z.toFixed(2) + ')'); }
   if (sb.min.y < 0.05) { problems++; console.log('  PROBLEM: sleeping wolf sinks through the bed (minY ' + sb.min.y.toFixed(2) + ')'); }
   dbg.toggleSleep(); run(60);
+}
+
+// ---- new trilogy episodes: build real Three.js scenes without WebGL ----
+{
+  const episodeScenes = sandbox.WolfEpisodeScenes;
+  const exploreWorld = episodeScenes.createExplore();
+  const darkWorld = episodeScenes.createDarkRoom();
+  let meshes2 = 0, meshes3 = 0, sceneBad = 0;
+  const finiteTree = (scene, label) => {
+    scene.updateMatrixWorld(true);
+    const p = new THREE.Vector3();
+    scene.traverse((o) => {
+      if (o.isMesh) { if (label === 'episode 2') meshes2++; else meshes3++; }
+      o.getWorldPosition(p);
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) {
+        sceneBad++; console.log('  PROBLEM: non-finite world position in', label, o.name || o.type);
+      }
+    });
+  };
+  exploreWorld.resize(390, 300);
+  exploreWorld.setCamera(0.4, 4.2, 0.25, -0.04);
+  for (let i = 0; i < 24; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
+  exploreWorld.setNight(true);
+  for (let i = 24; i < 360; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
+  exploreWorld.setNight(false);
+  for (let i = 360; i < 660; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
+  finiteTree(exploreWorld.scene, 'episode 2');
+  const wolfBounds2 = new THREE.Box3().setFromObject(exploreWorld.wolf.root);
+  if (wolfBounds2.isEmpty() || !Number.isFinite(wolfBounds2.min.x)) { problems++; console.log('  PROBLEM: episode 2 wolf model bounds invalid'); }
+
+  darkWorld.resize(390, 300);
+  for (let day = 1; day <= 12; day++) {
+    darkWorld.setDay(day, day - 1);
+    darkWorld.setSelected(day < 12 ? '砖头' : '');
+    darkWorld.update(1 / 60, day, { trust: 20, burden: day * 6 });
+  }
+  darkWorld.showKitchen(true);
+  for (let i = 0; i < 12; i++) darkWorld.update(1 / 60, 12 + i / 60, { trust: 20, burden: 70 });
+  darkWorld.showRoom(); darkWorld.setSpared();
+  darkWorld.reactToPressure('大声责骂');
+  darkWorld.update(1 / 60, 13, { trust: 10, burden: 90 });
+  finiteTree(darkWorld.scene, 'episode 3');
+  if (meshes2 < 65 || meshes3 < 95) {
+    problems++; console.log('  PROBLEM: episode 3D world too sparse | meshes', meshes2, meshes3);
+  }
+  darkWorld.setFatal(); darkWorld.update(1 / 60, 14, { trust: 0, burden: 100 });
+  if (darkWorld.wolf.root.visible) { problems++; console.log('  PROBLEM: fatal ending should hide 3D wolf silhouette'); }
+  console.log('episode 2 3D meshes:', meshes2, '| wolf bounds:', wolfBounds2.getSize(new THREE.Vector3()).toArray().map(n => n.toFixed(2)).join(' x '));
+  console.log('episode 3 3D meshes:', meshes3, '| day 12 kitchen/ending transitions simulated');
+  if (sceneBad) problems += sceneBad;
 }
 
 // landscape check for the street
