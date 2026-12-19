@@ -26,6 +26,8 @@ class Vector3 {
     return this;
   }
   setScalar(s) { this.x = this.y = this.z = s; return this; }
+  normalize() { const l = Math.hypot(this.x, this.y, this.z) || 1; this.x /= l; this.y /= l; this.z /= l; return this; }
+  crossVectors(a, b) { this.x = a.y * b.z - a.z * b.y; this.y = a.z * b.x - a.x * b.z; this.z = a.x * b.y - a.y * b.x; return this; }
   applyQuaternion() { return this; }
 }
 class Vector2 {
@@ -106,7 +108,8 @@ function dummyGeo() {
   return {
     dispose() {},
     scale() { return this; }, translate() { return this; }, rotateX() { return this; },
-    rotateY() { return this; }, rotateZ() { return this; }, applyMatrix4() { return this; }
+    rotateY() { return this; }, rotateZ() { return this; }, applyMatrix4() { return this; },
+    setAttribute() { return this; }, setIndex() { return this; }, computeVertexNormals() { return this; }
   };
 }
 class Mat {
@@ -147,7 +150,9 @@ const THREE = {
   CylinderGeometry: dummyGeo, ConeGeometry: dummyGeo, TorusGeometry: dummyGeo,
   CircleGeometry: dummyGeo, PlaneGeometry: dummyGeo, OctahedronGeometry: dummyGeo,
   TubeGeometry: dummyGeo, RingGeometry: dummyGeo, LatheGeometry: dummyGeo,
-  CatmullRomCurve3: function () { return {}; },
+  BufferGeometry: function () { return dummyGeo(); },
+  Float32BufferAttribute: function (a, n) { return { array: a, itemSize: n }; },
+  CatmullRomCurve3: class { constructor(p = []) { this.points = p; } getPointAt(t) { const q = this.points; const p = q[Math.min(q.length - 1, Math.max(0, Math.round(t * (q.length - 1))))] || new Vector3(); return new Vector3(p.x, p.y, p.z); } getTangentAt(t) { const a = this.getPointAt(Math.max(0, t - 0.01)); const b = this.getPointAt(Math.min(1, t + 0.01)); return new Vector3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(); } },
   Matrix4: class { makeRotationFromEuler() { return this; } makeScale() { return this; } multiplyMatrices() { return this; } multiply() { return this; } },
   Euler: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } },
   Raycaster, Plane, Ray

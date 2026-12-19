@@ -329,31 +329,77 @@ window.createWolfModel = function () {
   const badgeGem = soft(sphere(0.022, 8), M.amber, 'cap', capPivot);
   badgeGem.position.set(0, 0.125, 0.405);
 
-  // ---------------- SHORT, CONTINUOUS WOLF TAIL ----------------
+  // ---------------- TAPERED BUSHY WOLF TAIL ----------------
+  // The old tube + ball read like a separate appendage. Shape one continuous
+  // mesh: narrow at the base, wide through the middle, pointed and drooping at
+  // the tip.
   const tailSegments = [];
   const TAIL_BASE = 2.02;
   const tailPivot = new THREE.Group();
   tailPivot.position.set(-0.01, -0.05, -0.225);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
+  const tailProfile = [
+    [0.0, 0.045, 0.055], [0.12, 0.070, 0.075], [0.28, 0.108, 0.112],
+    [0.46, 0.145, 0.150], [0.64, 0.155, 0.158], [0.78, 0.120, 0.118],
+    [0.90, 0.060, 0.060], [1.0, 0.0, 0.0]
+  ];
   const tailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, -0.16, -0.015),
-    new THREE.Vector3(0.015, -0.30, -0.035),
-    new THREE.Vector3(0.02, -0.43, -0.06),
-    new THREE.Vector3(0.015, -0.54, -0.09)
+    new THREE.Vector3(0, -0.13, -0.025),
+    new THREE.Vector3(0.005, -0.27, -0.085),
+    new THREE.Vector3(0.01, -0.41, -0.16),
+    new THREE.Vector3(0.015, -0.55, -0.24)
   ]);
-  const tailTube = part(new THREE.TubeGeometry(tailCurve, 20, 0.082, 12, false), M.furDark, 'tail', tailPivot);
-  tailTube.scale.set(1, 1, 0.92);
-  const tailTip = part(new THREE.SphereGeometry(0.095, 16, 12), M.cream, 'tail', tailPivot);
-  tailTip.position.set(0.015, -0.55, -0.095);
-  tailTip.scale.set(0.9, 1.08, 0.8);
+  const tailPositions = [], tailUvs = [], tailIndices = [];
+  const tailRings = 24, tailSides = 14;
+  const sampleTail = (i) => {
+    const t = i / tailRings;
+    let k = 1;
+    for (let j = 1; j < tailProfile.length; j++) {
+      if (t <= tailProfile[j][0]) {
+        const a = tailProfile[j - 1], b = tailProfile[j];
+        k = (t - a[0]) / (b[0] - a[0]);
+        return [a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+      }
+    }
+    return [0, 0];
+  };
+  for (let i = 0; i <= tailRings; i++) {
+    const t = i / tailRings;
+    const p = tailCurve.getPointAt(t);
+    const tan = tailCurve.getTangentAt(t).normalize();
+    const side = new THREE.Vector3(tan.z, 0, -tan.x).normalize();
+    const up = new THREE.Vector3().crossVectors(side, tan).normalize();
+    const [rx, rz] = sampleTail(i);
+    for (let j = 0; j < tailSides; j++) {
+      const a = (j / tailSides) * Math.PI * 2;
+      const cp = Math.cos(a) * rx, sp = Math.sin(a) * rz;
+      tailPositions.push(p.x + side.x * cp + up.x * sp, p.y + side.y * cp + up.y * sp, p.z + side.z * cp + up.z * sp);
+      tailUvs.push(j / tailSides, t);
+    }
+  }
+  for (let i = 0; i < tailRings; i++) {
+    for (let j = 0; j < tailSides; j++) {
+      const a = i * tailSides + j;
+      const b = i * tailSides + (j + 1) % tailSides;
+      const c = (i + 1) * tailSides + j;
+      const d = (i + 1) * tailSides + (j + 1) % tailSides;
+      tailIndices.push(a, c, b, b, c, d);
+    }
+  }
+  const tailGeo = new THREE.BufferGeometry();
+  tailGeo.setAttribute('position', new THREE.Float32BufferAttribute(tailPositions, 3));
+  tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tailUvs, 2));
+  tailGeo.setIndex(tailIndices);
+  tailGeo.computeVertexNormals();
+  const tailMesh = part(tailGeo, M.furMid, 'tail', tailPivot);
   const tailSwing = new THREE.Group();
   tailPivot.add(tailSwing);
   tailSegments.push(tailSwing);
   const tailHandle = new THREE.Mesh(sphere(0.1, 10), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.set(0, -0.3, 0);
+  tailHandle.position.set(0, -0.3, -0.08);
   tailSwing.add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------
