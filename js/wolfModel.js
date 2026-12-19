@@ -338,19 +338,19 @@ window.createWolfModel = function () {
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   const tailProfile = [
-    [0.0, 0.0, 0.0], [0.08, 0.038, 0.040], [0.24, 0.067, 0.072],
-    [0.46, 0.096, 0.100], [0.64, 0.105, 0.108], [0.78, 0.082, 0.084],
-    [0.90, 0.042, 0.044], [1.0, 0.0, 0.0]
+    [0.0, 0.0, 0.0], [0.08, 0.032, 0.034], [0.24, 0.052, 0.056],
+    [0.46, 0.075, 0.078], [0.64, 0.078, 0.080], [0.78, 0.062, 0.064],
+    [0.90, 0.032, 0.034], [1.0, 0.0, 0.0]
   ];
   const tailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, 0.018, -0.13),
-    new THREE.Vector3(0.006, 0.025, -0.27),
-    new THREE.Vector3(0.012, -0.005, -0.39),
-    new THREE.Vector3(0.018, -0.075, -0.49)
+    new THREE.Vector3(0, 0.014, -0.09),
+    new THREE.Vector3(0.004, 0.018, -0.18),
+    new THREE.Vector3(0.008, -0.004, -0.27),
+    new THREE.Vector3(0.012, -0.055, -0.34)
   ]);
   const tailPositions = [], tailUvs = [], tailIndices = [];
-  const tailRings = 24, tailSides = 14;
+  const tailRings = 32, tailSides = 20;
   const sampleTail = (i) => {
     const t = i / tailRings;
     let k = 1;
@@ -392,7 +392,7 @@ window.createWolfModel = function () {
   tailGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tailUvs, 2));
   tailGeo.setIndex(tailIndices);
   tailGeo.computeVertexNormals();
-  const tailMesh = part(tailGeo, M.furMid, 'tail', tailPivot);
+  const tailMesh = part(tailGeo, M.furDark, 'tail', tailPivot);
   const tailSwing = new THREE.Group();
   tailPivot.add(tailSwing);
   tailSwing.add(tailMesh); // animate the visible tail, not only the hidden hit target
