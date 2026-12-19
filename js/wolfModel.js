@@ -97,50 +97,21 @@ window.createWolfModel = function () {
   const torso = part(latheGeo([[0, -0.09], [0.16, -0.085], [0.22, -0.055], [0.245, 0.0], [0.235, 0.07], [0.25, 0.14], [0.28, 0.22], [0.29, 0.29], [0.26, 0.35], [0.2, 0.4], [0.12, 0.44], [0.0, 0.46]], 26, 0.86), M.furDark, 'torso', body);
   torso.position.y = 0.02;
 
-  // Cream chest patch with a soft notch-like edge (flattened ellipsoid on the front)
-  const chest = part(sphere(0.215, 20), M.cream, 'chest', body);
-  chest.position.set(0, 0.13, 0.155);
-  chest.scale.set(0.82, 1.08, 0.5);
-
-  // chest floofs (three small tufts)
-  [[-0.075, 0.19, 0.27, 0.25], [0, 0.17, 0.285, 0], [0.075, 0.19, 0.27, -0.25]].forEach(([x, y, z, rz]) => {
-    const tuft = part(sphere(0.05, 10), M.cream, 'chest', body);
-    tuft.position.set(x, y, z);
-    tuft.scale.set(0.9, 1.5, 0.55);
-    tuft.rotation.z = rz;
-    tuft.rotation.x = -0.25;
-  });
+  // One fitted cream chest patch; the old overlapping tufts read as separate balls.
+  const chest = part(sphere(0.205, 24), M.cream, 'chest', body);
+  chest.position.set(0, 0.15, 0.18);
+  chest.scale.set(0.86, 1.22, 0.42);
 
   // hips / trousers (smooth rounded bottom, wider than the waist)
   const hips = part(latheGeo([[0, -0.15], [0.13, -0.145], [0.22, -0.115], [0.275, -0.06], [0.29, -0.01], [0.285, 0.035], [0.27, 0.07]], 22, 0.84), M.jeans, 'torso', body);
 
-  // belt + buckle + pouches
-  const belt = part(new THREE.CylinderGeometry(0.282, 0.288, 0.07, 24), M.leather, 'torso', body);
-  belt.position.y = 0.03;
+  // A narrow belt and one clear gold buckle keep the uniform readable.
+  const belt = part(new THREE.CylinderGeometry(0.252, 0.255, 0.052, 28), M.navyDark, 'torso', body);
+  belt.position.y = 0.025;
   belt.scale.set(1, 1, 0.84);
-  part(new THREE.BoxGeometry(0.085, 0.06, 0.035), M.metal, 'torso', body).position.set(0, 0.03, 0.255);
-  [-1, 1].forEach((s) => {
-    const pouch = part(new THREE.BoxGeometry(0.075, 0.095, 0.075), M.leather, 'torso', body);
-    pouch.position.set(s * 0.235, 0.015, 0.085);
-    pouch.rotation.y = s * 0.5;
-    part(new THREE.BoxGeometry(0.06, 0.03, 0.08), M.leatherLight, 'torso', body).position.set(s * 0.24, 0.07, 0.085);
-  });
-  // a radio on the right shoulder strap
-  part(new THREE.BoxGeometry(0.06, 0.1, 0.045), M.leatherLight, 'torso', body).position.set(0.165, 0.235, 0.235);
+  part(new THREE.BoxGeometry(0.075, 0.052, 0.025), M.gold, 'torso', body).position.set(0, 0.025, 0.218);
 
-  // harness straps across the chest (two curved straps over the shoulders)
-  [-1, 1].forEach((s) => {
-    const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(s * 0.17, 0.36, 0.1),
-      new THREE.Vector3(s * 0.155, 0.26, 0.225),
-      new THREE.Vector3(s * 0.12, 0.12, 0.255),
-      new THREE.Vector3(s * 0.08, -0.01, 0.235)
-    ]);
-    part(new THREE.TubeGeometry(curve, 16, 0.014, 5, false), M.leather, 'chest', body);
-    part(new THREE.BoxGeometry(0.05, 0.04, 0.028), M.metal, 'chest', body).position.set(s * 0.124, 0.17, 0.245);
-  });
-
-  // back: a soft butt patch for tappability + a couple of back tufts
+  // back: a soft butt patch for tappability
   const backPatch = part(sphere(0.2, 16), M.furDark, 'butt', body);
   backPatch.position.set(0, -0.03, -0.17);
   backPatch.scale.set(1.2, 0.7, 0.5);
@@ -163,9 +134,10 @@ window.createWolfModel = function () {
     const boot = part(sphere(0.092, 16), M.boot, 'legs', knee);
     boot.position.set(0, -0.085, 0.05);
     boot.scale.set(1.02, 0.78, 1.36);
-    // sole with a small heel step
-    part(new THREE.BoxGeometry(0.19, 0.022, 0.3), M.sole, 'legs', knee).position.set(0, -0.145, 0.05);
-    part(new THREE.BoxGeometry(0.16, 0.024, 0.07), M.sole, 'legs', knee).position.set(0, -0.145, -0.09);
+    // Rounded sole follows the toe instead of sticking out as a square plate.
+    const sole = part(sphere(0.092, 16), M.sole, 'legs', knee);
+    sole.position.set(0, -0.137, 0.05);
+    sole.scale.set(0.96, 0.12, 1.4);
     return { hip, knee };
   }
   const legL = buildLeg(1), legR = buildLeg(-1);
@@ -208,14 +180,10 @@ window.createWolfModel = function () {
   headPivot.position.set(0, 0.42, 0.02);
   body.add(headPivot);
 
-  // cream neck ruff (collar)
-  const neck = part(sphere(0.21, 18), M.cream, 'head', headPivot);
-  neck.position.y = 0.015;
-  neck.scale.set(1, 0.55, 0.95);
-  // fur ruff tufts around the neck
-  ruffGeo(0.2, 0.55, 0.95, 9, { phi0: -Math.PI * 0.85, theta: 0.18, radius: 0.075, height: 0.12 }).forEach((g) => {
-    soft(g, M.cream, 'head', headPivot).position.y = 0.015;
-  });
+  // a compact cream neck ruff tucked between the head and shoulders
+  const neck = part(sphere(0.19, 22), M.cream, 'head', headPivot);
+  neck.position.set(0, -0.005, -0.005);
+  neck.scale.set(1.02, 0.62, 0.82);
 
   // skull (lathe profile: jaw tuck, wide cheeks, slightly flattened crown)
   const skull = part(latheGeo([[0, -0.17], [0.15, -0.15], [0.25, -0.1], [0.32, -0.02], [0.345, 0.06], [0.345, 0.13], [0.31, 0.21], [0.24, 0.285], [0.14, 0.335], [0, 0.35]], 26), M.furMid, 'head', headPivot);
@@ -224,7 +192,7 @@ window.createWolfModel = function () {
   // cheek floofs: two soft pointed tufts on each side
   [-1, 1].forEach((s) => {
     [[0.21, 0.07, 0.2, 0.82, 0.45], [0.28, 0.04, 0.12, 0.78, 0.25]].forEach(([r, y, z, rz, rx]) => {
-      const c = part(cone(0.085, 0.19), M.cream, 'head', headPivot);
+      const c = part(cone(0.065, 0.12), M.cream, 'head', headPivot);
       c.position.set(s * r, y, z);
       c.rotation.z = s * -1.25 + s * 0.1;
       c.rotation.x = rx * 0.35;
@@ -281,44 +249,32 @@ window.createWolfModel = function () {
   const lids = [], brows = [];
   [-1, 1].forEach((s) => {
     const eyeG = new THREE.Group();
-    eyeG.position.set(s * 0.15, 0.155, 0.272);
+    eyeG.position.set(s * 0.15, 0.155, 0.29);
     eyeG.rotation.y = s * 0.34;
     headPivot.add(eyeG);
-    const iris = soft(sphere(0.085, 14), M.amber, 'head', eyeG);
-    iris.scale.set(1, 1.15, 0.6);
-    const pupil = soft(sphere(0.045, 10), M.black, 'head', eyeG);
-    pupil.position.z = 0.045;
-    pupil.scale.set(0.9, 1.25, 0.6);
-    const shine = soft(sphere(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
-    shine.position.set(s * -0.025, 0.035, 0.062);
-    const shine2 = soft(sphere(0.012, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
-    shine2.position.set(s * 0.028, -0.03, 0.058);
-    // eyelid group: a fur-coloured cap that slides down over the eye when blinking.
-    // Its pivot sits at the top of the eye (y = +0.085): open → tucked above the
-    // eye (out of sight), closed → cap covers the whole eye, with a dark lash line
-    // on its lower edge. (The old code scaled a sphere in place so it "blinked"
-    // over the brow instead of the eye.)
+    const iris = soft(sphere(0.07, 16), M.amber, 'head', eyeG);
+    iris.scale.set(1, 1.12, 0.65);
+    const pupil = soft(sphere(0.037, 12), M.black, 'head', eyeG);
+    pupil.position.z = 0.037;
+    pupil.scale.set(0.92, 1.18, 0.65);
+    const shine = soft(sphere(0.019, 10), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
+    shine.position.set(s * -0.021, 0.029, 0.053);
+    const shine2 = soft(sphere(0.01, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
+    shine2.position.set(s * 0.023, -0.025, 0.05);
+    // The lid parks clear above the eye, then covers the iris smoothly on a blink.
     const lidG = new THREE.Group();
-    lidG.isLid = true;
-    lidG.position.y = 0.085;
+    lidG.position.y = 0.145;
     eyeG.add(lidG);
-    const lidCap = soft(sphere(0.09, 14), M.furMid, 'head', lidG);
-    lidCap.position.y = 0;
-    lidCap.scale.set(1.08, 0.42, 0.66);
-    const lash = soft(new THREE.CapsuleGeometry(0.012, 0.09, 4, 8), M.black, 'head', lidG);
-    lash.rotation.z = Math.PI / 2;
-    lash.position.set(0, -0.036, 0.058);
-    lash.visible = false;
-    lids.push({ group: lidG, lash: lash });
-    // brow
+    const lidCap = soft(sphere(0.07, 16), M.furMid, 'head', lidG);
+    lidCap.scale.set(1.1, 1.0, 0.72);
+    lids.push(lidG);
     const browG = new THREE.Group();
-    browG.position.set(s * 0.15, 0.275, 0.29);
+    browG.position.set(s * 0.15, 0.255, 0.285);
     browG.rotation.y = s * 0.34;
     headPivot.add(browG);
-    const brow = soft(new THREE.CapsuleGeometry(0.014, 0.075, 4, 8), M.furDark, 'head', browG);
+    const brow = soft(new THREE.CapsuleGeometry(0.01, 0.052, 4, 8), M.furDark, 'head', browG);
     brow.rotation.z = Math.PI / 2 - s * 0.3;
     brows.push(browG);
-    // blush
     const blush = soft(sphere(0.06, 12), M.blush, 'head', headPivot);
     blush.position.set(s * 0.245, 0.04, 0.245);
     blush.scale.set(1.1, 0.55, 0.35);
@@ -329,20 +285,21 @@ window.createWolfModel = function () {
   const ears = [];
   [-1, 1].forEach((s) => {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.30, 0.29, -0.19);
+    pivot.position.set(s * 0.32, 0.34, -0.12);
     headPivot.add(pivot);
-    part(cone(0.082, 0.27), M.furMid, 'head', pivot).position.y = 0.125;
-    const innerEar = soft(cone(0.047, 0.19), M.scar, 'head', pivot);
-    innerEar.position.set(0, 0.115, 0.055);
+    part(cone(0.075, 0.29), M.furMid, 'head', pivot).position.y = 0.14;
+    const innerEar = soft(cone(0.041, 0.2), M.scar, 'head', pivot);
+    innerEar.position.set(0, 0.125, 0.048);
     innerEar.scale.set(0.78, 0.94, 0.48);
-    pivot.rotation.z = s * -0.24;
+    pivot.rotation.z = s * -0.2;
     ears.push({ pivot, side: s });
   });
 
   // ---------------- CAP (navy police cap with gold trim) ----------------
   const capPivot = new THREE.Group();
-  capPivot.position.set(0.01, 0.35, -0.01);
-  capPivot.rotation.z = 0.08;
+  capPivot.position.set(0.01, 0.43, -0.01);
+  capPivot.scale.setScalar(0.82);
+  capPivot.rotation.z = 0.06;
   capPivot.rotation.x = -0.12;
   headPivot.add(capPivot);
   // soft lathe dome: band edge, puffed crown, slightly flattened top
@@ -373,33 +330,33 @@ window.createWolfModel = function () {
 
   // ---------------- BUSHY, CURVED TAIL ----------------
   const tailSegments = [];
-  const TAIL_BASE = 2.0;
+  const TAIL_BASE = 2.08;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, -0.075, -0.205);
+  tailPivot.position.set(-0.015, -0.065, -0.235);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   let parent = tailPivot;
   [
-    { r: 0.072, len: 0.14, m: M.furDark },
-    { r: 0.092, len: 0.16, m: M.furMid },
-    { r: 0.105, len: 0.15, m: M.furMid },
-    { r: 0.078, len: 0.11, m: M.cream }
+    { r: 0.095, len: 0.13, m: M.furDark },
+    { r: 0.12, len: 0.17, m: M.furMid },
+    { r: 0.14, len: 0.18, m: M.furMid },
+    { r: 0.115, len: 0.13, m: M.cream }
   ].forEach((spec, i) => {
     const seg = new THREE.Group();
-    seg.position.y = i === 0 ? 0 : -0.16;
+    seg.position.y = i === 0 ? 0 : -0.18;
     parent.add(seg);
     const tuft = part(new THREE.CapsuleGeometry(spec.r, spec.len, 8, 18), spec.m, 'tail', seg);
     tuft.position.y = -spec.len * 0.48;
-    tuft.scale.set(1, 1.08, 0.94);
-    const curl = i === 0 ? 0 : -0.16 - i * 0.11;
+    tuft.scale.set(1.02, 1.08, 0.94);
+    const curl = i === 0 ? 0 : -0.14 - i * 0.095;
     seg.rotation.x = curl;
     seg.userData.curl = curl;
     tailSegments.push(seg);
     parent = seg;
   });
-  const tailHandle = new THREE.Mesh(sphere(0.1, 10), new THREE.MeshBasicMaterial({ visible: false }));
+  const tailHandle = new THREE.Mesh(sphere(0.12, 12), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.y = -0.12;
+  tailHandle.position.y = -0.14;
   tailSegments[1].add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------
@@ -505,8 +462,8 @@ window.createWolfModel = function () {
       t.headRX = 0.16 + slow * 0.02; t.headRZ = 0.12; t.headRY = 0.06;
       t.bodyRX = 0.0; t.bodyY = slow * 0.008;
       t.lidY = 1.3; t.earDroop = 0.35;
-      t.lShX = -0.12 + slow * 0.02; t.lShZ = -0.34; t.lElX = -0.35;
-      t.rShX = -0.45; t.rShZ = 0.3; t.rElX = -0.85; // one paw on the belly
+      t.lShX = -0.24 + slow * 0.015; t.lShZ = -0.24; t.lElX = -0.48;
+      t.rShX = -0.24 - slow * 0.015; t.rShZ = 0.24; t.rElX = -0.48;
       t.lHipX = 0.03; t.rHipX = -0.05; t.lKneeX = 0.06; t.rKneeX = 0.1;
       wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {
@@ -664,11 +621,10 @@ window.createWolfModel = function () {
       e.pivot.rotation.x += (t.earDroop * 0.5 - e.pivot.rotation.x) * k;
     });
     lids.forEach((lid) => {
-      // lidY 0.3 = open, 1.25 = closed. The cap drops from above the eye down onto it.
+      // lidY 0.3 = open, 1.25 = closed; park above the eye and lower over the iris.
       const p = Math.max(0, Math.min(1, (t.lidY - 0.3) / 0.95));
-      const targetY = 0.085 - 0.085 * p;   // 0.085 (parked) -> 0.0 (covering)
-      lid.group.position.y += (targetY - lid.group.position.y) * Math.min(1, dt * 30);
-      lid.lash.visible = p > 0.6;
+      const targetY = 0.145 * (1 - p);
+      lid.position.y += (targetY - lid.position.y) * Math.min(1, dt * 30);
     });
     brows.forEach((b) => {
       const s = b.position.x > 0 ? 1 : -1;
