@@ -111,10 +111,7 @@ window.createWolfModel = function () {
   belt.scale.set(1, 1, 0.84);
   part(new THREE.BoxGeometry(0.075, 0.052, 0.025), M.gold, 'torso', body).position.set(0, 0.025, 0.218);
 
-  // back: a soft butt patch for tappability
-  const backPatch = part(sphere(0.2, 16), M.furDark, 'butt', body);
-  backPatch.position.set(0, -0.03, -0.17);
-  backPatch.scale.set(1.2, 0.7, 0.5);
+  // Tail is attached directly to the rump; no extra butt sphere under the tail.
 
   // ---------------- LEGS & BOOTS (feet at y≈0) ----------------
   function buildLeg(side) {
@@ -165,12 +162,9 @@ window.createWolfModel = function () {
     // Cuff and mitten overlap slightly so there is no visible gap at the wrist.
     const cuff = part(new THREE.CylinderGeometry(0.055, 0.058, 0.055, 18), M.leather, 'arms', elbow);
     cuff.position.set(side * 0.01, -0.088, 0.005);
-    const paw = part(sphere(0.052, 18), M.leather, 'arms', elbow);
-    paw.position.set(side * 0.01, -0.132, 0.016);
-    paw.scale.set(0.86, 1.05, 1.08);
-    const thumb = part(sphere(0.022, 12), M.leather, 'arms', elbow);
-    thumb.position.set(side * 0.039, -0.132, 0.043);
-    thumb.scale.set(0.9, 1.15, 0.9);
+    const paw = part(sphere(0.046, 18), M.leather, 'arms', elbow);
+    paw.position.set(side * 0.008, -0.13, 0.02);
+    paw.scale.set(0.82, 1.04, 0.9);
     return { shoulder, elbow };
   }
   const armL = buildArm(1), armR = buildArm(-1);
@@ -336,13 +330,13 @@ window.createWolfModel = function () {
   const tailSegments = [];
   const TAIL_BASE = 2.02;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(-0.01, -0.05, -0.225);
+  tailPivot.position.set(-0.01, -0.045, -0.275);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   const tailProfile = [
-    [0.0, 0.045, 0.055], [0.12, 0.070, 0.075], [0.28, 0.108, 0.112],
-    [0.46, 0.145, 0.150], [0.64, 0.155, 0.158], [0.78, 0.120, 0.118],
-    [0.90, 0.060, 0.060], [1.0, 0.0, 0.0]
+    [0.0, 0.018, 0.022], [0.12, 0.035, 0.038], [0.28, 0.066, 0.070],
+    [0.46, 0.096, 0.100], [0.64, 0.105, 0.108], [0.78, 0.082, 0.084],
+    [0.90, 0.042, 0.044], [1.0, 0.0, 0.0]
   ];
   const tailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
@@ -487,8 +481,8 @@ window.createWolfModel = function () {
     t.headRX = Math.sin(elapsed * 1.5) * 0.02;
     t.headRY = Math.sin(elapsed * 0.75) * 0.05;
     t.headRZ = 0.035;
-    t.lShX = 0.05; t.lShZ = -0.3; t.lElX = -0.2;
-    t.rShX = 0.05; t.rShZ = 0.3; t.rElX = -0.2;
+    t.lShX = 0.08; t.lShZ = -0.48; t.lElX = -0.06;
+    t.rShX = 0.08; t.rShZ = 0.48; t.rElX = -0.06;
     t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0; t.rKneeX = 0;
     t.earDroop = 0.06;
     t.lidY = blinking ? 1.25 : 0.3;
@@ -505,8 +499,8 @@ window.createWolfModel = function () {
       t.headRX = 0.16 + slow * 0.02; t.headRZ = 0.12; t.headRY = 0.06;
       t.bodyRX = 0.0; t.bodyY = slow * 0.008;
       t.lidY = 1.3; t.earDroop = 0.35;
-      t.lShX = 0.04 + slow * 0.01; t.lShZ = -0.42; t.lElX = -0.28;
-      t.rShX = 0.04 - slow * 0.01; t.rShZ = 0.42; t.rElX = -0.28;
+      t.lShX = 0.02 + slow * 0.008; t.lShZ = -0.30; t.lElX = -0.16;
+      t.rShX = 0.02 - slow * 0.008; t.rShZ = 0.30; t.rElX = -0.16;
       t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0.02; t.rKneeX = 0.02;
       wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {

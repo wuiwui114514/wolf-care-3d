@@ -218,7 +218,7 @@ function auditWolf(label) {
   console.log('[' + label + '] wolf parts reachable by ray:', hitN + '/' + total, '| blocked by:', JSON.stringify(blocker));
   // Only the shell matters: buried meshes (inner chest, legs behind trousers, ...)
   // are legitimately unreachable; require the visible outer parts to be clickable.
-  const ess = ['torso', 'head', 'cap', 'butt', 'tail'];
+  const ess = ['torso', 'head', 'cap', 'tail'];
   // recount essential parts
   let essTotal = 0, essReach = 0;
   Object.keys(wparts).forEach((part) => {
@@ -239,7 +239,7 @@ function auditWolf(label) {
       if (first && first.object.userData.part === part) essReach++;
     }
   });
-  console.log('   essential parts (torso/head/cap/butt/tail):', essReach + '/' + essTotal);
+  console.log('   essential parts (torso/head/cap/tail):', essReach + '/' + essTotal);
   if (essReach < essTotal * 0.4) { problems++; console.log('  PROBLEM: wolf body hard to click in ' + label); }
 }
 
