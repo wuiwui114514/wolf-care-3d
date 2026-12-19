@@ -333,12 +333,12 @@ window.createWolfModel = function () {
   const tailSegments = [];
   const TAIL_BASE = 0.12;
   const tailPivot = new THREE.Group();
-  // Sink the slim root slightly into the rump so the fur grows out of the body.
-  tailPivot.position.set(-0.01, 0.045, -0.285);
+  // Sink the tail root into the rump so the fur grows continuously from it.
+  tailPivot.position.set(-0.01, 0.045, -0.22);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   const tailProfile = [
-    [0.0, 0.018, 0.022], [0.12, 0.035, 0.038], [0.28, 0.066, 0.070],
+    [0.0, 0.0, 0.0], [0.08, 0.038, 0.040], [0.24, 0.067, 0.072],
     [0.46, 0.096, 0.100], [0.64, 0.105, 0.108], [0.78, 0.082, 0.084],
     [0.90, 0.042, 0.044], [1.0, 0.0, 0.0]
   ];
@@ -383,7 +383,8 @@ window.createWolfModel = function () {
       const b = i * tailSides + (j + 1) % tailSides;
       const c = (i + 1) * tailSides + j;
       const d = (i + 1) * tailSides + (j + 1) % tailSides;
-      tailIndices.push(a, c, b, b, c, d);
+      // Correct outward winding: keep the fluffy surface visible from outside.
+      tailIndices.push(a, b, c, b, d, c);
     }
   }
   const tailGeo = new THREE.BufferGeometry();
