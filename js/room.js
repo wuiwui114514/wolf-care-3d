@@ -622,6 +622,7 @@ window.createRoomEnvironment = function (scene) {
     spawnParticles, showFoodProp, hideFoodProp, showMarker,
     foodGroup, toy, bed,
     bedWorld: bedLocalToWorld(0.05, 0.2),
+    bedCenter: bedLocalToWorld(0, 0.15),
     bedAngle: BED.angle, pilePos: PILE,
     tablePos: { x: 2.9, z: 0.3 }, ROOM_SIZE, update,
     group: roomGroup, lights: { hemi, dir, rim, lampLight }, updateFx,

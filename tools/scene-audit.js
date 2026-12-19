@@ -131,6 +131,16 @@ run(90);
   dbg.scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(dbg.wolf.root);
   const size = box.getSize(new THREE.Vector3());
+  console.log('  rig y', dbg.wolf.rig.position.y, '| body y', dbg.wolf.body.position.y, '| root scale', dbg.wolf.root.scale.x, '| root y', dbg.wolf.root.position.y);
+  {
+    let hip = null, sole = null;
+    dbg.wolf.body.traverse((o) => {
+      if (o.isMesh && o.scale && o.scale.z > 1.2 && o.scale.x > 1.5 && o.userData.part === 'legs') sole = o;
+    });
+    // find first leg hip group: child of body with position.x!=0 and y<0
+    dbg.wolf.body.children.forEach((c) => { if (c.isGroup && Math.abs(c.position.x) > 0.1 && c.position.y < 0) hip = c; });
+    if (hip) { const w = hip.getWorldPosition(new THREE.Vector3()); console.log('  hip world y', w.y.toFixed(3)); }
+  }
   console.log('wolf bbox: minY=' + box.min.y.toFixed(3) + ' maxY=' + box.max.y.toFixed(3) +
     ' height=' + size.y.toFixed(3) + ' width=' + size.x.toFixed(3));
   if (box.min.y < -0.02) { problems++; console.log('  PROBLEM: wolf sinks below the floor'); }
@@ -296,6 +306,27 @@ function auditZone(id) {
 
 ['living', 'kitchen', 'study', 'street'].forEach(auditZone);
 auditWolf('street');
+
+// ---- sleep pose sanity: he should end up lying on the bed, level, not floating ----
+{
+  if (dbg.zone() !== 'living') { dbg.travel('living'); run(60); }
+  dbg.toggleSleep();
+  run(420);
+  dbg.scene.updateMatrixWorld(true);
+  const sb = new THREE.Box3().setFromObject(dbg.wolf.root);
+  const bed = dbg.room.bedWorld;
+  console.log('  sleep rig rotX=' + dbg.wolf.rig.rotation.x.toFixed(2) + ' rigY=' + dbg.wolf.rig.position.y.toFixed(2) + ' yaw=' + dbg.wolf.root.rotation.y.toFixed(2) + ' headRX=' + dbg.wolf.headPivot.rotation.x.toFixed(2));
+  console.log('sleep pose: bbox minY=' + sb.min.y.toFixed(2) + ' maxY=' + sb.max.y.toFixed(2) +
+    ' | size ' + sb.getSize(new THREE.Vector3()).toArray().map((n) => n.toFixed(2)).join(' x ') +
+    ' | wolf at (' + dbg.wolfPos().x.toFixed(2) + ', ' + dbg.wolfPos().z.toFixed(2) + ') bed at (' + bed.x.toFixed(2) + ', ' + bed.z.toFixed(2) + ')' +
+    ' | state ' + dbg.wolfState());
+  if (dbg.wolfState() !== 'sleep') { problems++; console.log('  PROBLEM: did not reach sleep state'); }
+  // the lying body must not be taller than standing minus: width(x/z) should exceed height(y)
+  const sz = sb.getSize(new THREE.Vector3());
+  if (sz.y > sz.z - 0.3) { problems++; console.log('  PROBLEM: sleeping pose is not lying flat (y=' + sz.y.toFixed(2) + ' z=' + sz.z.toFixed(2) + ')'); }
+  if (sb.min.y < 0.05) { problems++; console.log('  PROBLEM: sleeping wolf sinks through the bed (minY ' + sb.min.y.toFixed(2) + ')'); }
+  dbg.toggleSleep(); run(60);
+}
 
 // landscape check for the street
 sandbox.innerWidth = 800; sandbox.innerHeight = 360;

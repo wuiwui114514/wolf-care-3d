@@ -639,7 +639,7 @@
     if (isSleeping) {
       isSleeping = false; sleepTravel = null;
       setSleepLabels(false);
-      wolf.rig.rotation.x = 0; wolf.rig.position.y = 0;
+      wolf.rig.rotation.x = 0; wolf.rig.position.y = wolf.rigBaseY();
       wolf.setState('idle', 0);
     }
     closeFoodDrawer();
@@ -658,7 +658,7 @@
     wolfYaw = (sp.yaw !== undefined) ? sp.yaw : Math.PI;
     wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
     wolf.root.rotation.y = wolfYaw;
-    wolf.rig.rotation.x = 0; wolf.rig.position.y = 0;
+    wolf.rig.rotation.x = 0; wolf.rig.position.y = wolf.rigBaseY();
     wolf.setState('idle', 0);
     wolf.setCarrying(false);
     if (zoneId === 'living') {
@@ -888,6 +888,21 @@
     if (!isSleeping) return false;
     isSleeping = false;
     sleepTravel = null;
+    // step off the bed to the foot side so he doesn't stand inside the mattress
+    const c = Math.cos(room.bedAngle), sn = Math.sin(room.bedAngle);
+    const cands = [
+      { x: room.bedCenter.x + sn * 1.1, z: room.bedCenter.z + c * 1.1 },
+      { x: room.bedCenter.x + 1.15, z: room.bedCenter.z + 0.2 },
+      { x: 0, z: 0.6 }
+    ];
+    let spot = null;
+    for (let i = 0; i < cands.length && !spot; i++) {
+      const r = resolveTarget(cands[i].x, cands[i].z);
+      if (Math.hypot(r.x - cands[i].x, r.z - cands[i].z) < 0.25) spot = r;
+    }
+    if (!spot) spot = resolveTarget(0, 0.6);
+    placeWolf(spot.x, spot.z, true);
+    wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
     wolf.setState('idle', 0);
     setSleepLabels(false);
     room.hideFoodProp();
@@ -1491,7 +1506,7 @@
     wolf.root.scale.setScalar(0.8 * WOLF_SCALE);
     wolf.root.position.set(0, 0.62, -0.2);
     wolf.root.rotation.set(0, 0, 0);
-    wolf.rig.position.y = 0;
+    wolf.rig.position.y = wolf.rigBaseY();
     wolf.rig.rotation.x = 0;
     owned.add(wolf.root);
     elUiLayer.classList.add('driving');
@@ -1525,7 +1540,7 @@
     wolfYaw = yaw;
     wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
     wolf.root.rotation.y = wolfYaw;
-    wolf.rig.position.y = 0;
+    wolf.rig.position.y = wolf.rigBaseY();
     wolf.rig.rotation.x = 0;
     wolf.setState('idle', 0);
     elUiLayer.classList.remove('driving');
@@ -2008,13 +2023,19 @@
     // ---- sleep / wake ----
     if (isSleeping && inp.mag > 0.2) wakeUp();
     if (isSleeping) {
-      const bed = room.bedWorld;
+      const c = Math.cos(room.bedAngle), sn = Math.sin(room.bedAngle);
+      const centerX = room.bedWorld.x, centerZ = room.bedWorld.z;          // a fixed point on the mattress
+      const SLEEP_L = 0.92;                                                 // feet pivot offset from the mattress centre
+      const headDirX = -sn, headDirZ = -c;                                  // toward the headboard (bed local -Z)
+      const footDirX = sn, footDirZ = c;                                    // toward the foot of the bed
+      const desiredYaw = Math.atan2(headDirX, headDirZ);                    // wolf +Z = walking, points to the headboard
       if (sleepTravel && sleepTravel.t < 1) {
-        const dx = bed.x - wolfPos.x, dz = bed.z - wolfPos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist > 0.06) {
+        // walk to the spot where the rig (feet pivot) will stand once he lies down
+        const tx = centerX + footDirX * SLEEP_L, tz = centerZ + footDirZ * SLEEP_L;
+        const dist = Math.hypot(tx - wolfPos.x, tz - wolfPos.z);
+        if (dist > 0.08) {
           if (wolf.getState() !== 'walk') { wolf.setState('walk', 0); wolf.walkPhase = 0; }
-          moveToward(wolfPos, bed.x, bed.z, 2.2, dt);
+          moveToward(wolfPos, tx, tz, 2.2, dt);
           wolf.walkPhase += dt * 1.8;
         } else {
           if (wolf.getState() !== 'sleep') wolf.setState('sleep', 0);
@@ -2024,17 +2045,25 @@
         wolf.setState('sleep', 0);
       }
       const lie = sleepTravel ? sleepTravel.t : 1;
+      // while lying: nudge the feet pivot so his chest ends over the mattress centre
+      const px = centerX + footDirX * SLEEP_L, pz = centerZ + footDirZ * SLEEP_L;
+      if (lie > 0.02) {
+        const k2 = Math.min(1, dt * 5 * lie);
+        wolfPos.x += (px - wolfPos.x) * k2;
+        wolfPos.z += (pz - wolfPos.z) * k2;
+      }
+      wolfYaw += (((desiredYaw - wolfYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 5);
       wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
-      wolf.rig.rotation.x += ((-Math.PI / 2 * lie) - wolf.rig.rotation.x) * Math.min(1, dt * 4);
-      wolf.rig.position.y += ((0.45 * lie) - wolf.rig.position.y) * Math.min(1, dt * 4);
-      const targetYaw = room.bedAngle + Math.PI / 2;
-      wolfYaw += (((targetYaw - wolfYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 4);
       wolf.root.rotation.y = wolfYaw;
+      wolf.rig.rotation.x += ((-Math.PI / 2 * lie) - wolf.rig.rotation.x) * Math.min(1, dt * 5);
+      const mattressTop = 0.43;                                             // top of the mattress
+      wolf.rig.position.y += ((mattressTop + 0.45) - wolf.rig.position.y) * Math.min(1, dt * 5);
       return;
     }
-    // upright again after waking
-    wolf.rig.rotation.x += (0 - wolf.rig.rotation.x) * Math.min(1, dt * 5);
-    wolf.rig.position.y += (0 - wolf.rig.position.y) * Math.min(1, dt * 5);
+    // upright again after waking: he hops off the bed, so snap the lying pose
+    // back to the standing pose immediately instead of sinking through the floor
+    wolf.rig.rotation.x = 0;
+    wolf.rig.position.y = wolf.rigBaseY();
 
     const movingInput = inp.mag > 0.12;
     if (movingInput) {
@@ -2269,7 +2298,7 @@
     if (elBubble.classList.contains('hidden')) return;
     camera.updateMatrixWorld();
     const lift = mode === 'carry' ? 0.55 : 0;
-    bubbleWorld.set(wolfPos.x, (driving ? 2.3 : 1.55) + lift * 0.8 + wolf.rig.position.y * WOLF_SCALE, wolfPos.z);
+    bubbleWorld.set(wolfPos.x, (driving ? 2.3 : 1.55) + lift * 0.8 + Math.max(0, wolf.rig.position.y - wolf.rigBaseY()) * WOLF_SCALE, wolfPos.z);
     bubbleWorld.project(camera);
     const x = (bubbleWorld.x * 0.5 + 0.5) * window.innerWidth;
     const y = (-bubbleWorld.y * 0.5 + 0.5) * window.innerHeight;
@@ -2304,6 +2333,7 @@
     enterCar, exitCar, openShop, closeShop, talkNpc, performEat, performLove, performHit, toggleSleep,
     part: (p) => handlePart(p, null),
     camera, scene, wolf, room,
+    WOOF: 1,
     wolfPos: () => ({ x: wolfPos.x, z: wolfPos.z }),
     wolfYaw: () => wolfYaw,
     walkInfo: () => ({ active: !!walkTarget, x: walkTarget ? walkTarget.x : null, z: walkTarget ? walkTarget.z : null, stuckT: walkStuckT }),

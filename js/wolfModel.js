@@ -4,6 +4,7 @@
 window.createWolfModel = function () {
   const root = new THREE.Group();
   const rig = new THREE.Group();        // feet pivot: bobs / squashes / lies down
+  rig.position.y = 0.075;               // lift so the soles rest on, not through, the floor
   root.add(rig);
 
   // ---------------- MATERIALS ----------------
@@ -89,7 +90,7 @@ window.createWolfModel = function () {
 
   // ---------------- BODY (hip pivot at world y=0.335) ----------------
   const body = new THREE.Group();
-  body.position.y = 0.345;
+  body.position.y = 0.30; // hip pivot; with rig lift the soles sit at y≈0
   rig.add(body);
 
   // Torso: smooth rounded pear, waist narrower than chest and hips.
@@ -172,9 +173,9 @@ window.createWolfModel = function () {
   // ---------------- ARMS (short, with dark gloves) ----------------
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.275, 0.245, 0);
+    shoulder.position.set(side * 0.305, 0.25, 0.0); // outside the torso shell (torso r ≈ 0.29)
     body.add(shoulder);
-    const upper = part(sphere(0.082, 14), M.furDark, 'arms', shoulder);
+    const upper = part(sphere(0.08, 14), M.furDark, 'arms', shoulder);
     upper.position.y = -0.05;
     upper.scale.set(1, 1.3, 1);
     if (side === -1) {
@@ -185,21 +186,26 @@ window.createWolfModel = function () {
     const elbow = new THREE.Group();
     elbow.position.y = -0.155;
     shoulder.add(elbow);
-    const fore = part(sphere(0.068, 14), M.furDark, 'arms', elbow);
+    const fore = part(sphere(0.064, 14), M.furDark, 'arms', elbow);
     fore.position.y = -0.05;
     fore.scale.set(1, 1.35, 1);
-    part(new THREE.CylinderGeometry(0.066, 0.06, 0.075, 14), M.leather, 'arms', elbow).position.y = -0.095;
-    const paw = part(sphere(0.078, 14), M.leather, 'arms', elbow); // glove
+    // glove cuff
+    part(new THREE.CylinderGeometry(0.066, 0.06, 0.07, 14), M.leather, 'arms', elbow).position.y = -0.095;
+    // rounded mitten glove (palm) with a thumb bump and a small top patch
+    const paw = part(sphere(0.08, 16), M.leather, 'arms', elbow);
     paw.position.y = -0.16;
-    paw.scale.set(1, 1.05, 1.1);
-    soft(sphere(0.04, 10), M.furMid, 'arms', elbow).position.set(0, -0.185, 0.045);
+    paw.scale.set(1, 1.05, 1.12);
+    const thumb = part(sphere(0.036, 10), M.leather, 'arms', elbow);
+    thumb.position.set(0, -0.145, 0.075);
+    thumb.scale.set(0.9, 1.3, 0.9);
+    soft(sphere(0.034, 10), M.furMid, 'arms', elbow).position.set(0, -0.185, 0.05);
     return { shoulder, elbow };
   }
   const armL = buildArm(1), armR = buildArm(-1);
 
   // ---------------- HEAD ----------------
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.44, 0.02);
+  headPivot.position.set(0, 0.42, 0.02);
   body.add(headPivot);
 
   // cream neck ruff (collar)
@@ -240,9 +246,6 @@ window.createWolfModel = function () {
   const bridge = part(sphere(0.14, 16), M.furMid, 'head', snoutPivot);
   bridge.position.set(0, 0.06, 0.0);
   bridge.scale.set(0.95, 0.5, 0.9);
-  const scar = soft(new THREE.BoxGeometry(0.065, 0.012, 0.012), M.scar, 'head', snoutPivot);
-  scar.position.set(0.04, 0.085, 0.12);
-  scar.rotation.set(0.1, 0.2, -0.25);
   const nose = part(sphere(0.055, 14), M.nose, 'head', snoutPivot);
   nose.position.set(0, 0.03, 0.19);
   nose.scale.set(1.25, 0.82, 0.9);
@@ -290,10 +293,23 @@ window.createWolfModel = function () {
     shine.position.set(s * -0.025, 0.035, 0.062);
     const shine2 = soft(sphere(0.012, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
     shine2.position.set(s * 0.028, -0.03, 0.058);
-    const lid = soft(sphere(0.088, 12), M.furMid, 'head', eyeG);
-    lid.position.y = 0.05;
-    lid.scale.set(1.08, 0.3, 0.62);
-    lids.push(lid);
+    // eyelid group: a fur-coloured cap that slides down over the eye when blinking.
+    // Its pivot sits at the top of the eye (y = +0.085): open → tucked above the
+    // eye (out of sight), closed → cap covers the whole eye, with a dark lash line
+    // on its lower edge. (The old code scaled a sphere in place so it "blinked"
+    // over the brow instead of the eye.)
+    const lidG = new THREE.Group();
+    lidG.isLid = true;
+    lidG.position.y = 0.085;
+    eyeG.add(lidG);
+    const lidCap = soft(sphere(0.09, 14), M.furMid, 'head', lidG);
+    lidCap.position.y = 0;
+    lidCap.scale.set(1.08, 0.42, 0.66);
+    const lash = soft(new THREE.CapsuleGeometry(0.012, 0.09, 4, 8), M.black, 'head', lidG);
+    lash.rotation.z = Math.PI / 2;
+    lash.position.set(0, -0.036, 0.058);
+    lash.visible = false;
+    lids.push({ group: lidG, lash: lash });
     // brow
     const browG = new THREE.Group();
     browG.position.set(s * 0.15, 0.275, 0.29);
@@ -355,46 +371,48 @@ window.createWolfModel = function () {
 
   // ---------------- FLUFFY TAIL (bushy, curls up behind, tip sways to the side) ----------------
   const tailSegments = [];
-  // local -Y direction of the chain; rotating the pivot by +2.0 rad about X
-  // points that "down" axis back behind him and slightly up, so the hooked
-  // tail never dips into the floor.
+  // local -Y = along each tail segment. TAIL_BASE tilts the root "down" axis back
+  // and slightly up (hip world y≈0.6); later segments add negative X rotation,
+  // curling the tip upward behind him. Never dips below the floor.
   const TAIL_BASE = 2.0;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, -0.05, -0.2);
+  tailPivot.position.set(0, -0.08, -0.2); // behind the hips, below the belt
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   let parent = tailPivot;
   [
-    { r: 0.06, len: 0.08, m: M.furDark },
-    { r: 0.08, len: 0.09, m: M.furMid },
-    { r: 0.07, len: 0.06, m: M.furMid },
-    { r: 0.075, len: 0.0, m: M.cream }
+    { r: 0.075, len: 0.1, m: M.furDark },
+    { r: 0.1, len: 0.13, m: M.furMid },
+    { r: 0.115, len: 0.08, m: M.furMid },
+    { r: 0.095, len: 0.0, m: M.cream }
   ].forEach((spec, i) => {
     const seg = new THREE.Group();
-    seg.position.y = i === 0 ? 0 : -0.115;
+    seg.position.y = i === 0 ? 0 : -0.15;
     parent.add(seg);
-    let m;
     if (spec.len) {
-      m = part(new THREE.CapsuleGeometry(spec.r, spec.len, 6, 12), spec.m, 'tail', seg);
-      m.position.y = -spec.len * 0.5 - 0.02;
+      const m = part(new THREE.CapsuleGeometry(spec.r, spec.len, 6, 14), spec.m, 'tail', seg);
+      m.position.y = -spec.len * 0.5 - 0.03;
     } else {
-      m = part(sphere(spec.r, 14), spec.m, 'tail', seg);
-      m.position.set(0, -0.04, 0);
-      m.scale.set(1.0, 1.25, 1.0);
+      const m = part(sphere(spec.r, 16), spec.m, 'tail', seg);
+      m.position.set(0, -0.05, 0);
+      m.scale.set(1.0, 1.3, 1.0);
+      m.rotation.z = 0.25; // tip flicks slightly to the side
     }
-    // each segment curls back inward a little so the tail makes a soft hook
-    seg.rotation.x = i === 0 ? 0 : -0.8;
+    // each segment curls a little more upward (soft hook), so the bushy tail stands out behind him
+    const curl = i === 0 ? 0 : -0.32 - i * 0.1;
+    seg.rotation.x = curl;
+    seg.userData.curl = curl;
     tailSegments.push(seg);
     parent = seg;
   });
   const tailHandle = new THREE.Mesh(sphere(0.11, 8), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.y = -0.14;
+  tailHandle.position.y = -0.13;
   tailSegments[1].add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------
   const box = new THREE.Group();
-  box.position.set(0, 0.12, 0.32);
+  box.position.set(0, 0.1, 0.34);
   box.visible = false;
   body.add(box);
   part(new THREE.BoxGeometry(0.34, 0.2, 0.26), mat(0xb98b5e, 0.85), 'box', box).position.y = 0.1;
@@ -434,6 +452,7 @@ window.createWolfModel = function () {
   let hopVel = 0, hopY = 0;
   let walkPhase = 0;
   let sitT = 0;
+  const RIG_BASE_Y = rig.position.y; // ground lift baked into the rig; game.js must preserve it
   const T = {
     bodyY: 0, bodyRX: 0, bodyRZ: 0,
     headRX: 0, headRY: 0, headRZ: 0,
@@ -488,13 +507,16 @@ window.createWolfModel = function () {
     heart.visible = false;
 
     if (state === 'sleep') {
+      // lying on the back: body is rotated back by game.js; here the legs go
+      // straight (a slight relaxed bend) and the arms rest at the sides/on the belly
       const slow = Math.sin(elapsed * 1.4);
-      t.headRX = 0.28 + slow * 0.02; t.headRZ = 0.18; t.headRY = 0.08;
-      t.bodyRX = 0.02; t.bodyY = slow * 0.01;
-      t.lidY = 1.3; t.earDroop = 0.45;
-      t.lShX = -0.55; t.rShX = -0.45; t.lShZ = -0.18; t.rShZ = 0.18;
-      t.lHipX = -0.65; t.rHipX = -0.5; t.lKneeX = 0.5; t.rKneeX = 0.4;
-      wagAmp = 0.03; tailDroop = 0.4;
+      t.headRX = 0.16 + slow * 0.02; t.headRZ = 0.12; t.headRY = 0.06;
+      t.bodyRX = 0.0; t.bodyY = slow * 0.008;
+      t.lidY = 1.3; t.earDroop = 0.35;
+      t.lShX = -0.12 + slow * 0.02; t.lShZ = -0.34; t.lElX = -0.35;
+      t.rShX = -0.45; t.rShZ = 0.3; t.rElX = -0.85; // one paw on the belly
+      t.lHipX = 0.03; t.rHipX = -0.05; t.lKneeX = 0.06; t.rKneeX = 0.1;
+      wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {
       t.headRX = -0.1; t.headRZ = 0.18 + Math.sin(elapsed * 3.5) * 0.03;
       t.lidY = 0.85; t.browTilt = 0.1; t.earDroop = -0.14;
@@ -622,7 +644,7 @@ window.createWolfModel = function () {
     }
 
     const k = Math.min(1, dt * 9);
-    body.position.y = 0.345 + t.bodyY + hopY - sitT * 0.13;
+    body.position.y = 0.30 + t.bodyY + hopY - sitT * 0.1;
     body.rotation.x = t.bodyRX;
     body.rotation.z = t.bodyRZ;
     squash += (0 - squash) * Math.min(1, dt * 7);
@@ -649,7 +671,13 @@ window.createWolfModel = function () {
       e.pivot.rotation.z += ((e.side * -0.3 + t.earDroop * e.side + earTwitch * e.side * 0.5) - e.pivot.rotation.z) * k;
       e.pivot.rotation.x += (t.earDroop * 0.5 - e.pivot.rotation.x) * k;
     });
-    lids.forEach((lid) => { lid.scale.y += (t.lidY - lid.scale.y) * Math.min(1, dt * 22); });
+    lids.forEach((lid) => {
+      // lidY 0.3 = open, 1.25 = closed. The cap drops from above the eye down onto it.
+      const p = Math.max(0, Math.min(1, (t.lidY - 0.3) / 0.95));
+      const targetY = 0.085 - 0.085 * p;   // 0.085 (parked) -> 0.0 (covering)
+      lid.group.position.y += (targetY - lid.group.position.y) * Math.min(1, dt * 30);
+      lid.lash.visible = p > 0.6;
+    });
     brows.forEach((b) => {
       const s = b.position.x > 0 ? 1 : -1;
       b.children[0].rotation.z += ((Math.PI / 2 + s * t.browTilt) - b.children[0].rotation.z) * k;
@@ -660,11 +688,11 @@ window.createWolfModel = function () {
     tongue.scale.y += (0.6 - tongue.scale.y) * k;
     const wag = Math.sin(elapsed * wagSpeed) * wagAmp;
     tailSegments.forEach((seg, i) => {
-      const base = i === 0 ? 0 : -0.8 - tailCurl * 0.2 - tailDroop * 0.5; // negative = tip curls back up
-      seg.rotation.x += (base - seg.rotation.x) * k;
-      seg.rotation.z += ((wag * (i === 0 ? 0.5 : 0.3) + (i > 0 ? -0.12 : 0)) - seg.rotation.z) * k;
+      const base = seg.userData.curl + tailCurl * 0.06;
+      seg.rotation.x += ((base - tailDroop * 0.35) - seg.rotation.x) * k;
+      seg.rotation.z += ((wag * (i === 0 ? 0.45 : 0.25) + (i > 0 ? -0.08 : 0)) - seg.rotation.z) * k;
     });
-    tailPivot.rotation.x += ((TAIL_BASE + tailDroop * 0.9) - tailPivot.rotation.x) * k;
+    tailPivot.rotation.x += ((TAIL_BASE + tailDroop * 0.7) - tailPivot.rotation.x) * k;
 
     if (heart.visible) {
       heart.position.y = 1.1 + Math.sin(elapsed * 3) * 0.05;
@@ -675,6 +703,7 @@ window.createWolfModel = function () {
 
   return {
     root, rig, body, headPivot, tailEdge: tailHandle,
+    rigBaseY: () => RIG_BASE_Y,
     setState, getState: () => state, setCarrying, reactHit, jump, update,
     get walkPhase() { return walkPhase; },
     set walkPhase(v) { walkPhase = v; }

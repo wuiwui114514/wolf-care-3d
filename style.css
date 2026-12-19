@@ -719,16 +719,6 @@ canvas {
   height: 16px;
   overflow: hidden;
 }
-.world-bubble .wb-voice {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #966a1f;
-  background: rgba(217, 138, 43, 0.13);
-  border: 1px solid rgba(217, 138, 43, 0.3);
-  border-radius: 99px;
-  padding: 1px 6px;
-  white-space: nowrap;
-}
 .world-bubble .wb-wave {
   display: inline-flex;
   align-items: center;
