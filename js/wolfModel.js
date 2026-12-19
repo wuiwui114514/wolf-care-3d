@@ -93,8 +93,8 @@ window.createWolfModel = function () {
   body.position.y = 0.30; // hip pivot; with rig lift the soles sit at y≈0
   rig.add(body);
 
-  // Torso: smooth rounded pear, waist narrower than chest and hips.
-  const torso = part(latheGeo([[0, -0.08], [0.16, -0.07], [0.25, -0.03], [0.29, 0.04], [0.30, 0.12], [0.285, 0.20], [0.24, 0.28], [0.16, 0.34], [0.0, 0.37]], 26, 0.86), M.furDark, 'torso', body);
+  // Torso: taller, tapered waist, broad chest and softly rounded lower belly.
+  const torso = part(latheGeo([[0, -0.09], [0.16, -0.085], [0.22, -0.055], [0.245, 0.0], [0.235, 0.07], [0.25, 0.14], [0.28, 0.22], [0.29, 0.29], [0.26, 0.35], [0.2, 0.4], [0.12, 0.44], [0.0, 0.46]], 26, 0.86), M.furDark, 'torso', body);
   torso.position.y = 0.02;
 
   // Cream chest patch with a soft notch-like edge (flattened ellipsoid on the front)
