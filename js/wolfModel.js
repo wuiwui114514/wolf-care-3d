@@ -48,7 +48,7 @@ window.createWolfModel = function () {
     return m;
   }
   const sphere = (r, seg = 18) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75));
-  const cone = (r, h) => new THREE.ConeGeometry(r, h, 8);
+  const cone = (r, h) => new THREE.ConeGeometry(r, h, 16);
 
   // Turn a profile [[radius, height], ...] (bottom -> top) into a solid of revolution.
   function latheGeo(profile, segments, squashZ) {
@@ -170,35 +170,35 @@ window.createWolfModel = function () {
   }
   const legL = buildLeg(1), legR = buildLeg(-1);
 
-  // ---------------- ARMS (short, with dark gloves) ----------------
+  // ---------------- ARMS (short, joined to the shoulders, with dark gloves) ----------------
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.305, 0.25, 0.0); // outside the torso shell (torso r ≈ 0.29)
+    shoulder.position.set(side * 0.255, 0.245, 0.015);
     body.add(shoulder);
-    const upper = part(sphere(0.08, 14), M.furDark, 'arms', shoulder);
-    upper.position.y = -0.05;
-    upper.scale.set(1, 1.3, 1);
+    // Long overlapping fur pieces make a single readable arm from the chest to cuff.
+    const upper = part(new THREE.CapsuleGeometry(0.061, 0.105, 6, 12), M.furDark, 'arms', shoulder);
+    upper.position.set(side * 0.018, -0.067, 0);
+    upper.rotation.z = side * -0.12;
     if (side === -1) {
-      const sc = part(new THREE.BoxGeometry(0.02, 0.055, 0.02), M.scar, 'arms', shoulder);
-      sc.position.set(-0.04, -0.06, 0.045);
+      const sc = part(new THREE.BoxGeometry(0.018, 0.05, 0.018), M.scar, 'arms', shoulder);
+      sc.position.set(-0.035, -0.06, 0.052);
       sc.rotation.z = 0.35;
     }
     const elbow = new THREE.Group();
-    elbow.position.y = -0.155;
+    elbow.position.set(side * 0.035, -0.145, 0.005);
     shoulder.add(elbow);
-    const fore = part(sphere(0.064, 14), M.furDark, 'arms', elbow);
-    fore.position.y = -0.05;
-    fore.scale.set(1, 1.35, 1);
-    // glove cuff
-    part(new THREE.CylinderGeometry(0.066, 0.06, 0.07, 14), M.leather, 'arms', elbow).position.y = -0.095;
-    // rounded mitten glove (palm) with a thumb bump and a small top patch
-    const paw = part(sphere(0.08, 16), M.leather, 'arms', elbow);
-    paw.position.y = -0.16;
-    paw.scale.set(1, 1.05, 1.12);
-    const thumb = part(sphere(0.036, 10), M.leather, 'arms', elbow);
-    thumb.position.set(0, -0.145, 0.075);
-    thumb.scale.set(0.9, 1.3, 0.9);
-    soft(sphere(0.034, 10), M.furMid, 'arms', elbow).position.set(0, -0.185, 0.05);
+    const fore = part(new THREE.CapsuleGeometry(0.052, 0.075, 6, 12), M.furDark, 'arms', elbow);
+    fore.position.set(side * 0.008, -0.047, 0);
+    fore.rotation.z = side * -0.08;
+    // Cuff and mitten overlap slightly so there is no visible gap at the wrist.
+    const cuff = part(new THREE.CylinderGeometry(0.055, 0.058, 0.055, 18), M.leather, 'arms', elbow);
+    cuff.position.set(side * 0.01, -0.088, 0.005);
+    const paw = part(sphere(0.067, 18), M.leather, 'arms', elbow);
+    paw.position.set(side * 0.012, -0.143, 0.018);
+    paw.scale.set(0.9, 1.03, 1.12);
+    const thumb = part(sphere(0.028, 12), M.leather, 'arms', elbow);
+    thumb.position.set(side * 0.048, -0.14, 0.046);
+    thumb.scale.set(0.9, 1.25, 0.9);
     return { shoulder, elbow };
   }
   const armL = buildArm(1), armR = buildArm(-1);
@@ -221,9 +221,9 @@ window.createWolfModel = function () {
   const skull = part(latheGeo([[0, -0.17], [0.15, -0.15], [0.25, -0.1], [0.32, -0.02], [0.345, 0.06], [0.345, 0.13], [0.31, 0.21], [0.24, 0.285], [0.14, 0.335], [0, 0.35]], 26), M.furMid, 'head', headPivot);
   skull.position.y = 0.1;
 
-  // cheek floofs: fans of 3 pointed tufts each side
+  // cheek floofs: two soft pointed tufts on each side
   [-1, 1].forEach((s) => {
-    [[0.18, 0.08, 0.2, 0.9, 0.55], [0.24, 0.02, 0.17, 0.95, 0.9], [0.3, 0.1, 0.1, 0.85, 0.25]].forEach(([r, y, z, rz, rx]) => {
+    [[0.21, 0.07, 0.2, 0.82, 0.45], [0.28, 0.04, 0.12, 0.78, 0.25]].forEach(([r, y, z, rz, rx]) => {
       const c = part(cone(0.085, 0.19), M.cream, 'head', headPivot);
       c.position.set(s * r, y, z);
       c.rotation.z = s * -1.25 + s * 0.1;
@@ -329,11 +329,13 @@ window.createWolfModel = function () {
   const ears = [];
   [-1, 1].forEach((s) => {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.215, 0.355, -0.03);
+    pivot.position.set(s * 0.30, 0.29, -0.19);
     headPivot.add(pivot);
-    part(cone(0.092, 0.28), M.furMid, 'head', pivot).position.y = 0.13;
-    soft(cone(0.058, 0.21), M.cream, 'head', pivot).position.set(0, 0.115, 0.022);
-    pivot.rotation.z = s * -0.3;
+    part(cone(0.082, 0.27), M.furMid, 'head', pivot).position.y = 0.125;
+    const innerEar = soft(cone(0.047, 0.19), M.scar, 'head', pivot);
+    innerEar.position.set(0, 0.115, 0.055);
+    innerEar.scale.set(0.78, 0.94, 0.48);
+    pivot.rotation.z = s * -0.24;
     ears.push({ pivot, side: s });
   });
 
@@ -369,45 +371,35 @@ window.createWolfModel = function () {
   const badgeGem = soft(sphere(0.022, 8), M.amber, 'cap', capPivot);
   badgeGem.position.set(0, 0.125, 0.405);
 
-  // ---------------- FLUFFY TAIL (bushy, curls up behind, tip sways to the side) ----------------
+  // ---------------- BUSHY, CURVED TAIL ----------------
   const tailSegments = [];
-  // local -Y = along each tail segment. TAIL_BASE tilts the root "down" axis back
-  // and slightly up (hip world y≈0.6); later segments add negative X rotation,
-  // curling the tip upward behind him. Never dips below the floor.
   const TAIL_BASE = 2.0;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, -0.08, -0.2); // behind the hips, below the belt
+  tailPivot.position.set(0, -0.075, -0.205);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   let parent = tailPivot;
   [
-    { r: 0.075, len: 0.1, m: M.furDark },
-    { r: 0.1, len: 0.13, m: M.furMid },
-    { r: 0.115, len: 0.08, m: M.furMid },
-    { r: 0.095, len: 0.0, m: M.cream }
+    { r: 0.072, len: 0.14, m: M.furDark },
+    { r: 0.092, len: 0.16, m: M.furMid },
+    { r: 0.105, len: 0.15, m: M.furMid },
+    { r: 0.078, len: 0.11, m: M.cream }
   ].forEach((spec, i) => {
     const seg = new THREE.Group();
-    seg.position.y = i === 0 ? 0 : -0.15;
+    seg.position.y = i === 0 ? 0 : -0.16;
     parent.add(seg);
-    if (spec.len) {
-      const m = part(new THREE.CapsuleGeometry(spec.r, spec.len, 6, 14), spec.m, 'tail', seg);
-      m.position.y = -spec.len * 0.5 - 0.03;
-    } else {
-      const m = part(sphere(spec.r, 16), spec.m, 'tail', seg);
-      m.position.set(0, -0.05, 0);
-      m.scale.set(1.0, 1.3, 1.0);
-      m.rotation.z = 0.25; // tip flicks slightly to the side
-    }
-    // each segment curls a little more upward (soft hook), so the bushy tail stands out behind him
-    const curl = i === 0 ? 0 : -0.32 - i * 0.1;
+    const tuft = part(new THREE.CapsuleGeometry(spec.r, spec.len, 8, 18), spec.m, 'tail', seg);
+    tuft.position.y = -spec.len * 0.48;
+    tuft.scale.set(1, 1.08, 0.94);
+    const curl = i === 0 ? 0 : -0.16 - i * 0.11;
     seg.rotation.x = curl;
     seg.userData.curl = curl;
     tailSegments.push(seg);
     parent = seg;
   });
-  const tailHandle = new THREE.Mesh(sphere(0.11, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  const tailHandle = new THREE.Mesh(sphere(0.1, 10), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.y = -0.13;
+  tailHandle.position.y = -0.12;
   tailSegments[1].add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------

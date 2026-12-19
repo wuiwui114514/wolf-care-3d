@@ -2333,7 +2333,6 @@
     enterCar, exitCar, openShop, closeShop, talkNpc, performEat, performLove, performHit, toggleSleep,
     part: (p) => handlePart(p, null),
     camera, scene, wolf, room,
-    WOOF: 1,
     wolfPos: () => ({ x: wolfPos.x, z: wolfPos.z }),
     wolfYaw: () => wolfYaw,
     walkInfo: () => ({ active: !!walkTarget, x: walkTarget ? walkTarget.x : null, z: walkTarget ? walkTarget.z : null, stuckT: walkStuckT }),
