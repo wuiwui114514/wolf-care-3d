@@ -98,9 +98,9 @@ window.createWolfModel = function () {
   torso.position.y = 0.02;
 
   // One fitted cream chest patch; the old overlapping tufts read as separate balls.
-  const chest = part(sphere(0.205, 24), M.cream, 'chest', body);
-  chest.position.set(0, 0.15, 0.18);
-  chest.scale.set(0.86, 1.22, 0.42);
+  const chest = part(sphere(0.18, 24), M.cream, 'chest', body);
+  chest.position.set(0, 0.13, 0.18);
+  chest.scale.set(0.78, 1.02, 0.36);
 
   // hips / trousers (smooth rounded bottom, wider than the waist)
   const hips = part(latheGeo([[0, -0.15], [0.13, -0.145], [0.22, -0.115], [0.275, -0.06], [0.29, -0.01], [0.285, 0.035], [0.27, 0.07]], 22, 0.84), M.jeans, 'torso', body);
@@ -267,9 +267,9 @@ window.createWolfModel = function () {
     eyeG.add(lidG);
     const lidCap = soft(sphere(0.07, 16), M.furMid, 'head', lidG);
     lidCap.scale.set(1.1, 1.0, 0.72);
-    lids.push(lidG);
+    lids.push({ group: lidG, cap: lidCap });
     const browG = new THREE.Group();
-    browG.position.set(s * 0.15, 0.255, 0.285);
+    browG.position.set(s * 0.15, 0.245, 0.30);
     browG.rotation.y = s * 0.34;
     headPivot.add(browG);
     const brow = soft(new THREE.CapsuleGeometry(0.01, 0.052, 4, 8), M.furDark, 'head', browG);
@@ -285,13 +285,14 @@ window.createWolfModel = function () {
   const ears = [];
   [-1, 1].forEach((s) => {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.32, 0.34, -0.12);
+    pivot.position.set(s * 0.29, 0.32, -0.13);
     headPivot.add(pivot);
-    part(cone(0.075, 0.29), M.furMid, 'head', pivot).position.y = 0.14;
-    const innerEar = soft(cone(0.041, 0.2), M.scar, 'head', pivot);
-    innerEar.position.set(0, 0.125, 0.048);
-    innerEar.scale.set(0.78, 0.94, 0.48);
-    pivot.rotation.z = s * -0.2;
+    const outerEar = part(cone(0.058, 0.23), M.furDark, 'head', pivot);
+    outerEar.position.y = 0.115;
+    const innerEar = soft(cone(0.031, 0.145), M.scar, 'head', pivot);
+    innerEar.position.set(0, 0.105, 0.042);
+    innerEar.scale.set(0.72, 0.9, 0.42);
+    pivot.rotation.z = s * -0.14;
     ears.push({ pivot, side: s });
   });
 
@@ -342,11 +343,11 @@ window.createWolfModel = function () {
     new THREE.Vector3(0.02, -0.43, -0.06),
     new THREE.Vector3(0.015, -0.54, -0.09)
   ]);
-  const tailTube = part(new THREE.TubeGeometry(tailCurve, 20, 0.115, 12, false), M.furMid, 'tail', tailPivot);
-  tailTube.scale.set(1, 1, 0.88);
-  const tailTip = part(new THREE.SphereGeometry(0.13, 16, 12), M.cream, 'tail', tailPivot);
+  const tailTube = part(new THREE.TubeGeometry(tailCurve, 20, 0.082, 12, false), M.furDark, 'tail', tailPivot);
+  tailTube.scale.set(1, 1, 0.92);
+  const tailTip = part(new THREE.SphereGeometry(0.095, 16, 12), M.cream, 'tail', tailPivot);
   tailTip.position.set(0.015, -0.55, -0.095);
-  tailTip.scale.set(0.9, 1.1, 0.82);
+  tailTip.scale.set(0.9, 1.08, 0.8);
   const tailSwing = new THREE.Group();
   tailPivot.add(tailSwing);
   tailSegments.push(tailSwing);
@@ -458,8 +459,8 @@ window.createWolfModel = function () {
       t.headRX = 0.16 + slow * 0.02; t.headRZ = 0.12; t.headRY = 0.06;
       t.bodyRX = 0.0; t.bodyY = slow * 0.008;
       t.lidY = 1.3; t.earDroop = 0.35;
-      t.lShX = -0.24 + slow * 0.015; t.lShZ = -0.24; t.lElX = -0.48;
-      t.rShX = -0.24 - slow * 0.015; t.rShZ = 0.24; t.rElX = -0.48;
+      t.lShX = 0.04 + slow * 0.01; t.lShZ = -0.42; t.lElX = -0.28;
+      t.rShX = 0.04 - slow * 0.01; t.rShZ = 0.42; t.rElX = -0.28;
       t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0.02; t.rKneeX = 0.02;
       wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {
@@ -615,14 +616,15 @@ window.createWolfModel = function () {
     ease(legL.knee.rotation, 'x', t.lKneeX); ease(legR.knee.rotation, 'x', t.rKneeX);
 
     ears.forEach((e) => {
-      e.pivot.rotation.z += ((e.side * -0.3 + t.earDroop * e.side + earTwitch * e.side * 0.5) - e.pivot.rotation.z) * k;
+      e.pivot.rotation.z += ((e.side * -0.18 + t.earDroop * e.side + earTwitch * e.side * 0.5) - e.pivot.rotation.z) * k;
       e.pivot.rotation.x += (t.earDroop * 0.5 - e.pivot.rotation.x) * k;
     });
     lids.forEach((lid) => {
-      // lidY 0.3 = open, 1.25 = closed; park above the eye and lower over the iris.
+      // lidY 0.3 = open, 1.25 = closed; hide the lid completely while open.
       const p = Math.max(0, Math.min(1, (t.lidY - 0.3) / 0.95));
       const targetY = 0.145 * (1 - p);
-      lid.position.y += (targetY - lid.position.y) * Math.min(1, dt * 30);
+      lid.group.position.y += (targetY - lid.group.position.y) * Math.min(1, dt * 30);
+      lid.group.visible = p > 0.04;
     });
     brows.forEach((b) => {
       const s = b.position.x > 0 ? 1 : -1;
