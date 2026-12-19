@@ -43,9 +43,9 @@ window.createWolfModel = function () {
   const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 10);
   const cone = (r, h) => new THREE.ConeGeometry(r, h, 10);
 
-  // ---------------- BODY (hip pivot at world y=0.32) ----------------
+  // ---------------- BODY (hip pivot at world y=0.335) ----------------
   const body = new THREE.Group();
-  body.position.y = 0.32;
+  body.position.y = 0.335;
   rig.add(body);
 
   part(sphere(0.3, 22), M.furDark, 'torso', body).position.set(0, 0.1, 0);
@@ -88,23 +88,32 @@ window.createWolfModel = function () {
     clip.position.set(s * 0.095, 0.16, 0.23);
   });
 
+  // ---------------- BACK / BUTT (what you see when he faces away) ----------------
+  // Gives the back a tappable region so petting him from behind doesn't only hit the head.
+  const backPatch = part(sphere(0.2, 16), M.furDark, 'butt', body);
+  backPatch.position.set(0, -0.04, -0.17);
+  backPatch.scale.set(1.25, 0.72, 0.5);
+
   // ---------------- LEGS & BOOTS (feet at y≈0) ----------------
   function buildLeg(side) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.14, -0.05, 0); // world y 0.27
+    hip.position.set(side * 0.14, -0.05, 0); // world hip y = 0.27
     body.add(hip);
-    const thigh = part(capsule(0.09, 0.05), M.jeans, 'legs', hip);
-    thigh.position.y = -0.08;
+    const thigh = part(capsule(0.088, 0.04), M.jeans, 'legs', hip);
+    thigh.position.y = -0.07;
+    // cargo pocket on the outer side of the trousers (reference art detail)
+    const pocket = part(new THREE.BoxGeometry(0.075, 0.11, 0.1), M.navy, 'legs', hip);
+    pocket.position.set(side * 0.085, -0.075, 0.01);
     const knee = new THREE.Group();
-    knee.position.y = -0.14;
+    knee.position.y = -0.105; // world knee y = 0.165
     hip.add(knee);
-    const shin = part(capsule(0.075, 0.04), M.boot, 'legs', knee);
-    shin.position.y = -0.06;
-    const boot = part(sphere(0.1), M.boot, 'legs', knee);
-    boot.position.set(0, -0.11, 0.04);
-    boot.scale.set(1, 0.8, 1.25);
-    const sole = part(new THREE.BoxGeometry(0.2, 0.03, 0.26), M.sole, 'legs', knee);
-    sole.position.set(0, -0.14, 0.04);
+    const shin = part(capsule(0.07, 0.03), M.boot, 'legs', knee);
+    shin.position.y = -0.045;
+    const boot = part(sphere(0.095), M.boot, 'legs', knee);
+    boot.position.set(0, -0.085, 0.045);
+    boot.scale.set(1, 0.8, 1.32);
+    const sole = part(new THREE.BoxGeometry(0.195, 0.03, 0.27), M.sole, 'legs', knee);
+    sole.position.set(0, -0.155, 0.045); // bottom stays at floor level (y≈0)
     return { hip, knee };
   }
   const legL = buildLeg(1), legR = buildLeg(-1);
@@ -112,25 +121,25 @@ window.createWolfModel = function () {
   // ---------------- ARMS (short & chunky) ----------------
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.29, 0.24, 0); // world y 0.56
+    shoulder.position.set(side * 0.285, 0.23, 0); // world y 0.55
     body.add(shoulder);
-    const upper = part(capsule(0.075, 0.1), M.furDark, 'arms', shoulder);
-    upper.position.y = -0.13;
+    const upper = part(capsule(0.07, 0.05), M.furDark, 'arms', shoulder);
+    upper.position.y = -0.08;
     if (side === -1) {
-      const sc = part(new THREE.BoxGeometry(0.025, 0.075, 0.025), M.scar, 'arms', shoulder);
-      sc.position.set(-0.05, -0.11, 0.055);
+      const sc = part(new THREE.BoxGeometry(0.022, 0.06, 0.022), M.scar, 'arms', shoulder);
+      sc.position.set(-0.045, -0.065, 0.045);
       sc.rotation.z = 0.35;
     }
     const elbow = new THREE.Group();
-    elbow.position.y = -0.25;
+    elbow.position.y = -0.16;
     shoulder.add(elbow);
-    const fore = part(capsule(0.07, 0.08), M.furDark, 'arms', elbow);
-    fore.position.y = -0.11;
-    part(new THREE.CylinderGeometry(0.072, 0.068, 0.085, 12), M.leather, 'arms', elbow).position.y = -0.2;
-    const paw = part(sphere(0.085), M.furDark, 'arms', elbow);
-    paw.position.y = -0.26;
-    const pads = part(sphere(0.05), M.cream, 'arms', elbow);
-    pads.position.set(0, -0.29, 0.045);
+    const fore = part(capsule(0.06, 0.04), M.furDark, 'arms', elbow);
+    fore.position.y = -0.06;
+    part(new THREE.CylinderGeometry(0.062, 0.058, 0.07, 12), M.leather, 'arms', elbow).position.y = -0.095;
+    const paw = part(sphere(0.075), M.leather, 'arms', elbow); // black glove
+    paw.position.y = -0.155; // world y ≈ 0.235, rests by the hip
+    const pads = part(sphere(0.042), M.furMid, 'arms', elbow);
+    pads.position.set(0, -0.18, 0.042);
     pads.scale.set(1.1, 0.5, 0.9);
     pads.castShadow = false;
     return { shoulder, elbow };
@@ -313,7 +322,7 @@ window.createWolfModel = function () {
 
   // ---------------- BURDEN BOX ----------------
   const box = new THREE.Group();
-  box.position.set(0, 0.32, 0.32);
+  box.position.set(0, 0.12, 0.3);
   box.visible = false;
   body.add(box);
   part(new THREE.BoxGeometry(0.32, 0.2, 0.26), mat(0xb98b5e, 0.85), 'box', box).position.y = 0.1;
@@ -376,6 +385,8 @@ window.createWolfModel = function () {
       stateTimer -= dt;
       if (stateTimer <= 0 && state !== 'sleep' && state !== 'idle') state = 'idle';
     }
+    // the carried chore box belongs to the helping pose only
+    box.visible = state === 'helping' || state === 'walkHelping';
     const wantLow = state === 'sleep' || state === 'sit';
     sitT += ((wantLow ? 1 : 0) - sitT) * Math.min(1, dt * 5);
 
@@ -512,6 +523,26 @@ window.createWolfModel = function () {
       t.lidY = 0.9; t.browTilt = 0.42;
       t.headRX = 0.04;
       wagAmp = 0.22; wagSpeed = 2.6;
+    } else if (state === 'bow') {
+      // modest bow: bends forward, ears down, paws tucked — "thank you thank you"
+      t.bodyRX = 0.45;
+      t.headRX = 0.5; t.headRZ = 0.05;
+      t.lidY = 0.95; t.browTilt = 0.5; t.earDroop = 0.35;
+      t.lShX = -0.35; t.rShX = -0.35; t.lShZ = -0.5; t.rShZ = 0.5;
+      t.lElX = -1.3; t.rElX = -1.3;
+      t.lHipX = -0.3; t.rHipX = -0.3; t.lKneeX = 0.3; t.rKneeX = 0.3;
+      blushTarget = 0.5;
+      wagAmp = 0.12; wagSpeed = 3; tailDroop = 0.3;
+    } else if (state === 'drive') {
+      // sitting in the car, paws on the wheel, nervous little eyes forward
+      t.lHipX = -1.0; t.rHipX = -1.0;
+      t.lKneeX = 1.2; t.rKneeX = 1.2;
+      t.lShX = -1.25; t.rShX = -1.25; t.lShZ = -0.34; t.rShZ = 0.34;
+      t.lElX = -1.15; t.rElX = -1.15;
+      t.lidY = 0.75; t.browTilt = 0.45; t.earDroop = 0.2;
+      t.headRX = 0.12;
+      blushTarget = 0.35;
+      wagAmp = 0.06; wagSpeed = 2; tailDroop = 0.25;
     }
 
     if (stats && state !== 'sleep') {
@@ -523,7 +554,7 @@ window.createWolfModel = function () {
     }
 
     const k = Math.min(1, dt * 9);
-    body.position.y = 0.32 + t.bodyY + hopY - sitT * 0.13;
+    body.position.y = 0.335 + t.bodyY + hopY - sitT * 0.13;
     body.rotation.x = t.bodyRX;
     body.rotation.z = t.bodyRZ;
     squash += (0 - squash) * Math.min(1, dt * 7);

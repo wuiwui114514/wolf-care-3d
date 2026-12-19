@@ -83,8 +83,12 @@ class Raycaster {
   }
   intersectObjects() { return []; }
   intersectObject(obj, recursive) {
-    // pretend taps hit the floor unless a test installs a hit
-    if (globalThis.__hitOverride) return [globalThis.__hitOverride];
+    // a test can install a hit; __hitOnlyPart restricts it to the matching object
+    // store so a tap on the wolf doesn't make every prop clickable too
+    if (globalThis.__hitOverride) {
+      if (globalThis.__hitOnlyPart && obj !== globalThis.__hitOnlyPart) return [];
+      return [globalThis.__hitOverride];
+    }
     return [];
   }
 }
@@ -164,9 +168,15 @@ function makeEl(id) {
     setPointerCapture() {},
     getBoundingClientRect() { return { left: 0, top: 0, width: sandbox.innerWidth || 360, height: sandbox.innerHeight || 720 }; },
     querySelector() { return makeEl(id + '-q'); },
+    getAttribute(k) { const m = /^data-(\w+)$/.exec(k || ''); return m ? (this.dataset[m[1]] || null) : null; },
+    _innerHTML: '',
     closest() { return makeEl(id + '-item'); },
     offsetWidth: 100
   };
+  Object.defineProperty(el, 'innerHTML', {
+    get() { return el._innerHTML; },
+    set(v) { el._innerHTML = v; if (v === '') el.children.length = 0; }
+  });
   return el;
 }
 
@@ -275,7 +285,10 @@ sandbox.setTimeout = () => 1;
 sandbox.localStorage = win.localStorage;
 const ctx = vm.createContext(sandbox);
 
-for (const f of ['js/audio.js', 'js/wolfModel.js', 'js/room.js', 'js/game.js']) {
+// elements that ship with class="hidden" in index.html start hidden in the stub too
+['event-modal', 'choice-modal', 'shop-modal', 'map-modal', 'help-modal', 'drive-bar', 'toast',
+ 'burden-pill', 'food-drawer', 'weapon-drawer', 'world-bubble'].forEach((id) => getEl(id).classList.add('hidden'));
+for (const f of ['js/audio.js', 'js/wolfModel.js', 'js/room.js', 'js/zones.js', 'js/game.js']) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 }
 
@@ -364,4 +377,186 @@ canvas.dispatch('pointerup', { pointerId: 2, clientX: 100, clientY: 400 });
 for (let i = 0; i < 10; i++) frame();
 const done = frames;
 if (!sandbox.__raf) throw new Error('animation loop stopped');
+
+// ---------------- expanded world tests ----------------
+const dbg = sandbox.__wolfCare;
+if (!dbg) throw new Error('debug handle missing');
+const st = dbg.stats();
+
+// kitchen: travel + wash dishes earns coins & raises burden
+dbg.travel('kitchen');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (dbg.zone() !== 'kitchen') throw new Error('did not travel to kitchen');
+st.coins = 100; st.burden = 40; st.energy = 80; st.hunger = 60; st.trust = 60;
+const coinBefore = st.coins;
+dbg.part('kitchen:dishes');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (!(st.coins > coinBefore)) throw new Error('washing dishes did not earn coins');
+if (!(st.burden > 40)) throw new Error('washing dishes did not raise burden');
+console.log('kitchen zone:', dbg.zone(), '| coins', coinBefore, '->', Math.round(st.coins), '| burden', Math.round(st.burden));
+// fridge + pantry + stove
+dbg.part('kitchen:fridge'); dbg.part('kitchen:stove'); dbg.part('kitchen:pantry');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (!(st.bag.bone >= 1)) throw new Error('pantry did not add a biscuit to the bag');
+
+// study: travel + phone call choice modal
+dbg.travel('study');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (dbg.zone() !== 'study') throw new Error('did not travel to study');
+dbg.part('study:phone');
+if (getEl('choice-modal').classList.contains('hidden')) throw new Error('phone choice modal did not open');
+const choiceActions = getEl('choice-actions');
+if (!choiceActions.children.length) throw new Error('choice options were not built');
+choiceActions.children[0].dispatch('click');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (!getEl('choice-modal').classList.contains('hidden')) throw new Error('choice modal did not close');
+console.log('study zone:', dbg.zone(), '| after phone coins', Math.round(st.coins), 'burden', Math.round(st.burden));
+// desk, files, books, jar, cushion
+dbg.part('study:desk'); dbg.part('study:files'); dbg.part('study:books'); dbg.part('study:jar'); dbg.part('study:cushion');
+for (let i = 0; i < 60 && sandbox.__raf; i++) frame();
+
+// street: shops, NPCs, gacha, car
+dbg.travel('street');
+for (let i = 0; i < 60 && sandbox.__raf; i++) frame();
+if (dbg.zone() !== 'street') throw new Error('did not travel to street');
+st.coins = 500; st.bag.meat = 0; st.burden = 40; st.trust = 60; st.energy = 80;
+dbg.buy('conv', 'bento');
+if (!(st.bag.meat >= 1)) throw new Error('convenience store purchase did not add food to bag');
+dbg.buy('flower', 'daisy');
+dbg.part('street:gacha'); dbg.part('street:mail'); dbg.part('street:bench'); dbg.part('street:bird');
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+console.log('street zone:', dbg.zone(), '| coins', Math.round(st.coins), '| bag.meat', st.bag.meat);
+// NPC choice: help the cat clerk with boxes
+dbg.talkNpc('clerk');
+if (getEl('choice-modal').classList.contains('hidden')) throw new Error('clerk dialog did not open');
+getEl('choice-actions').children[0].dispatch('click');
+for (let i = 0; i < 30 && sandbox.__raf; i++) frame();
+if (dbg.wolfState() !== 'helping') throw new Error('clerk favor did not trigger helping animation');
+console.log('after clerk favor: coins', Math.round(st.coins), 'burden', Math.round(st.burden), '| wolf state', dbg.wolfState());
+
+// car shop + driving
+dbg.buy('car', 'sedan');
+if (st.activeCar !== 'sedan') throw new Error('car purchase failed');
+if (st.ownedCars.indexOf('sedan') < 0) throw new Error('owned car list missing sedan');
+dbg.enterCar();
+for (let i = 0; i < 20 && sandbox.__raf; i++) frame();
+if (!dbg.driving()) throw new Error('did not enter car');
+if (dbg.wolfState() !== 'drive') throw new Error('wolf drive state not active while driving');
+(docListeners.keydown || []).forEach((f) => f({ code: 'KeyD', key: 'd', preventDefault() {} }));
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+(docListeners.keyup || []).forEach((f) => f({ code: 'KeyD', key: 'd', preventDefault() {} }));
+for (let i = 0; i < 10 && sandbox.__raf; i++) frame();
+console.log('driving: state', dbg.wolfState(), '| car', st.activeCar, '| coins', Math.round(st.coins));
+dbg.exitCar();
+for (let i = 0; i < 20 && sandbox.__raf; i++) frame();
+if (dbg.driving()) throw new Error('did not exit car');
+if (dbg.wolfState() === 'drive') throw new Error('wolf still in drive pose after exiting');
+
+// buy food from bag & eat it (bonus path)
+st.bag.milk = 1;
+dbg.performEat('milk');
+for (let i = 0; i < 30 && sandbox.__raf; i++) frame();
+if (st.bag.milk !== 0) throw new Error('bag item was not consumed by feeding');
+
+// back home + sleep flow from another zone
+dbg.travel('living');
+for (let i = 0; i < 50 && sandbox.__raf; i++) frame();
+if (dbg.zone() !== 'living') throw new Error('did not return to living');
+dbg.toggleSleep();
+for (let i = 0; i < 300 && sandbox.__raf; i++) frame();
+if (getEl('mood-tag').textContent !== '熟睡中') throw new Error('sleep-from-elsewhere did not end up asleep in the living room');
+
+// portrait resize still works
+sandbox.innerWidth = 360; sandbox.innerHeight = 720;
+(docListeners.resize || []).forEach((f) => f());
+for (let i = 0; i < 30 && sandbox.__raf; i++) frame();
+console.log('portrait zone:', dbg.zone(), '| mood:', getEl('mood-tag').textContent, '| scene objects:', globalThis.__sceneObjects);
+
+// ---- regression: he must never walk on his own ----
+dbg.toggleSleep();           // wake up (was asleep in the living room)
+for (let i = 0; i < 40 && sandbox.__raf; i++) frame();
+if (dbg.wolfState() !== 'idle') throw new Error('expected idle after waking up, got ' + dbg.wolfState());
+const posA = dbg.wolfPos();
+for (let i = 0; i < 900 && sandbox.__raf; i++) frame();   // 15 seconds of doing nothing
+const posB = dbg.wolfPos();
+const drift = Math.hypot(posB.x - posA.x, posB.z - posA.z);
+if (drift > 0.02) throw new Error('wolf moved by himself: drift ' + drift.toFixed(3));
+if (dbg.wolfState() !== 'idle') throw new Error('wolf changed state on his own: ' + dbg.wolfState());
+console.log('idle 15s: no self-walking, drift', drift.toFixed(4), '| state', dbg.wolfState());
+
+// ---- regression: tap-to-walk destination inside furniture gets resolved & reached ----
+const resolved = dbg.goTo(2.9, 0.3);   // centre of the snack table (solid)
+const dTable = Math.hypot(resolved.x - 2.9, resolved.z - 0.3);
+if (dTable < 0.9) throw new Error('blocked target was not pushed out of the table solid');
+{
+  const z = dbg.zones.living;
+  const free = z.solids.every((sd) => Math.hypot(resolved.x - sd.x, resolved.z - sd.z) >= sd.r + 0.29);
+  if (!free) throw new Error('resolved target still overlaps a solid: ' + JSON.stringify(resolved));
+  if (resolved.x < z.bounds.minX || resolved.x > z.bounds.maxX || resolved.z < z.bounds.minZ || resolved.z > z.bounds.maxZ) throw new Error('resolved target out of bounds');
+}
+for (let i = 0; i < 300 && sandbox.__raf; i++) frame();
+if (dbg.walkInfo().active) throw new Error('walk to resolved target never finished');
+if (dbg.wolfState() !== 'idle') throw new Error('not idle after arriving: ' + dbg.wolfState());
+const reached = Math.hypot(dbg.wolfPos().x - resolved.x, dbg.wolfPos().z - resolved.z);
+if (reached > 0.15) throw new Error('did not reach resolved target, off by ' + reached.toFixed(2));
+console.log('walk to blocked point: resolved off solid by', dTable.toFixed(2), '| reached within', reached.toFixed(2), '| state', dbg.wolfState());
+
+// ---- regression: an action button cancels a pending tap-to-walk ----
+dbg.goTo(-2.2, 2.2);
+for (let i = 0; i < 4 && sandbox.__raf; i++) frame();
+dbg.performLove();
+if (dbg.walkInfo().active) throw new Error('love did not cancel the pending walk');
+if (dbg.wolfState() !== 'love') throw new Error('love pose not active: ' + dbg.wolfState());
+const posC = dbg.wolfPos();
+for (let i = 0; i < 50 && sandbox.__raf; i++) frame();
+const posD = dbg.wolfPos();
+if (Math.hypot(posD.x - posC.x, posD.z - posC.z) > 0.03) throw new Error('he walked away during the love action');
+if (dbg.wolfState() !== 'love') throw new Error('love action was overridden by walking: ' + dbg.wolfState());
+console.log('action overrides pending walk: OK (state', dbg.wolfState() + ')');
+
+// walking with keyboard still works
+(docListeners.keydown || []).forEach((f) => f({ code: 'KeyA', key: 'a', preventDefault() {} }));
+for (let i = 0; i < 30 && sandbox.__raf; i++) frame();
+(docListeners.keyup || []).forEach((f) => f({ code: 'KeyA', key: 'a', preventDefault() {} }));
+for (let i = 0; i < 10 && sandbox.__raf; i++) frame();
+if (Math.hypot(dbg.wolfPos().x - posD.x, dbg.wolfPos().z - posD.z) < 0.2) throw new Error('keyboard movement stopped working');
+console.log('keyboard movement OK, state after release:', dbg.wolfState());
+
+// ---- regression: quick tap on the wolf pets him (used to start carry then drop = nothing) ----
+{
+  const trustBefore = Number(getEl('stat-trust-val').textContent);
+  // only the pointerdown resolves the raycast (the stub answers every intersectObject call)
+  globalThis.__hitOverride = { object: { userData: { part: 'head' } }, point: { x: 0, y: 1.2, z: 0.6 }, distance: 1 };
+  globalThis.__hitOnlyPart = dbg.wolf.root;
+  canvas.dispatch('pointerdown', { pointerId: 9, clientX: 180, clientY: 300 });
+  globalThis.__hitOverride = null; globalThis.__hitOnlyPart = null;
+  canvas.dispatch('pointerup', { pointerId: 9, clientX: 181, clientY: 300 });
+  globalThis.__hitOverride = null;
+  for (let i = 0; i < 20 && sandbox.__raf; i++) frame();
+  if (dbg.wolfState() !== 'love') throw new Error('tap on wolf did not pet him: ' + dbg.wolfState());
+  console.log('tap on wolf -> state', dbg.wolfState(), '| trust', trustBefore, '->', getEl('stat-trust-val').textContent);
+  dbg.goTo(-1.8, 2.0);
+  for (let i = 0; i < 400 && sandbox.__raf; i++) frame();
+}
+
+// ---- regression: dragging from the wolf picks him up and follows the pointer ----
+{
+  globalThis.__hitOverride = { object: { userData: { part: 'torso' } }, point: { x: 0, y: 0.8, z: 0.6 }, distance: 1 };
+  globalThis.__hitOnlyPart = dbg.wolf.root;
+  canvas.dispatch('pointerdown', { pointerId: 10, clientX: 180, clientY: 300 });
+  globalThis.__hitOverride = null; globalThis.__hitOnlyPart = null;
+  canvas.dispatch('pointermove', { pointerId: 10, clientX: 240, clientY: 300 });
+  if (dbg.wolfState() !== 'carry') throw new Error('drag from wolf did not start carry: ' + dbg.wolfState());
+  const p0 = dbg.wolfPos();
+  canvas.dispatch('pointermove', { pointerId: 10, clientX: 300, clientY: 300 });
+  for (let i = 0; i < 30 && sandbox.__raf; i++) frame();
+  const p1 = dbg.wolfPos();
+  canvas.dispatch('pointerup', { pointerId: 10, clientX: 300, clientY: 300 });
+  for (let i = 0; i < 10 && sandbox.__raf; i++) frame();
+  const moved = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+  if (moved < 0.2) throw new Error('carried wolf did not follow the pointer, moved ' + moved.toFixed(2));
+  if (dbg.wolfState() === 'carry') throw new Error('still in carry state after release');
+  console.log('drag-carry follows pointer: moved', moved.toFixed(2), '| state after drop', dbg.wolfState());
+}
+
 console.log('SMOKE TEST PASSED');

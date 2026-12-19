@@ -677,3 +677,338 @@ canvas {
     font-size: 18px;
   }
 }
+
+/* =====================================================================
+   Expanded world UI: sine-wave bubble, joystick, shops, map, car, fade
+   ===================================================================== */
+.zone-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: rgba(112, 161, 255, 0.18);
+  color: #b9d3ff;
+  border: 1px solid rgba(112, 161, 255, 0.35);
+  white-space: nowrap;
+}
+
+.coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 205, 121, 0.45);
+  background: rgba(45, 38, 20, 0.78);
+  color: #ffe9a8;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.char-badge { overflow: hidden; }
+
+/* ----- sine-wave voice inside the bubble ----- */
+.world-bubble .wb-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 3px;
+  height: 16px;
+  overflow: hidden;
+}
+.world-bubble .wb-voice {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #966a1f;
+  background: rgba(217, 138, 43, 0.13);
+  border: 1px solid rgba(217, 138, 43, 0.3);
+  border-radius: 99px;
+  padding: 1px 6px;
+  white-space: nowrap;
+}
+.world-bubble .wb-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 13px;
+}
+.world-bubble .wb-wave i {
+  display: block;
+  width: 2px;
+  height: 4px;
+  border-radius: 2px;
+  background: #d98a2b;
+  opacity: 0.35;
+  transition: height 0.12s ease;
+}
+.world-bubble.speaking .wb-wave i {
+  opacity: 1;
+  animation: waveBar 0.52s ease-in-out infinite;
+}
+.world-bubble.speaking .wb-wave i:nth-child(2) { animation-delay: 0.13s; }
+.world-bubble.speaking .wb-wave i:nth-child(3) { animation-delay: 0.26s; }
+.world-bubble.speaking .wb-wave i:nth-child(4) { animation-delay: 0.39s; }
+@keyframes waveBar {
+  0%, 100% { height: 4px; }
+  50% { height: 13px; }
+}
+.world-bubble .wb-sfx {
+  margin-bottom: 0;
+  margin-left: auto;
+  font-size: 11px;
+  color: #b07a2a;
+  white-space: nowrap;
+}
+
+/* ----- joystick ----- */
+#joystick {
+  position: fixed;
+  left: calc(var(--pad-left) + 12px);
+  bottom: calc(var(--pad-bottom) + 134px);
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.16), rgba(20, 24, 38, 0.55) 70%);
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35), inset 0 0 18px rgba(0, 0, 0, 0.35);
+  touch-action: none;
+  z-index: 14;
+  pointer-events: auto;
+}
+#joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ffe9b8, #e9c05e 55%, #b98a3a);
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  will-change: transform;
+}
+.joy-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -19px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.62);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ----- driving bar ----- */
+.drive-bar {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(var(--pad-bottom) + 72px);
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 16px;
+  background: rgba(24, 27, 42, 0.86);
+  border: 1px solid rgba(245, 205, 121, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.drive-info { font-size: 11.5px; color: #ffe9a8; }
+.drive-btn {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-main);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.drive-btn.leave { background: rgba(112, 161, 255, 0.25); border-color: rgba(112, 161, 255, 0.5); }
+.drive-btn:active { transform: scale(0.95); }
+#ui-layer.driving .bottom-hud { display: none; }
+
+/* ----- fade + toast ----- */
+#fade {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  background: #0b0d14;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+#fade.show { opacity: 1; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--pad-bottom) + 140px);
+  transform: translateX(-50%);
+  z-index: 24;
+  max-width: min(84vw, 420px);
+  padding: 8px 14px;
+  border-radius: 99px;
+  background: rgba(24, 27, 42, 0.92);
+  border: 1px solid rgba(85, 239, 196, 0.4);
+  color: #dff9fb;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+/* ----- food count badge ----- */
+.food-count {
+  font-style: normal;
+  font-weight: 800;
+  color: #13c296;
+  margin-left: 2px;
+}
+
+/* ----- map panel ----- */
+.map-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+.map-btn {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  border-radius: 14px;
+  padding: 10px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+.map-btn:active { transform: scale(0.96); }
+.map-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.map-btn.street { border-color: rgba(112, 161, 255, 0.5); background: rgba(112, 161, 255, 0.16); }
+.map-icon { font-size: 22px; line-height: 1.2; }
+.map-name { font-size: 13.5px; font-weight: 700; }
+.map-btn small { font-size: 10px; color: var(--text-sub); line-height: 1.35; }
+
+/* ----- shop modal ----- */
+.shop-card { max-width: 440px; }
+.modal-greet {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-sub);
+  margin: 0 0 10px;
+  padding-right: 26px;
+}
+.shop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.shop-coins {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffe9a8;
+  background: rgba(245, 205, 121, 0.14);
+  border: 1px solid rgba(245, 205, 121, 0.35);
+  border-radius: 99px;
+  padding: 3px 10px;
+  white-space: nowrap;
+}
+.shop-tip { font-size: 10px; color: rgba(255, 255, 255, 0.5); text-align: right; }
+.shop-items { display: flex; flex-direction: column; gap: 7px; }
+.shop-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-main);
+  border-radius: 13px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+.shop-item:active { transform: scale(0.985); }
+.shop-item:hover { background: rgba(255, 255, 255, 0.11); }
+.shop-item .si-icon { font-size: 22px; width: 30px; text-align: center; flex-shrink: 0; }
+.shop-item .si-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.shop-item .si-name { font-size: 13px; font-weight: 700; }
+.shop-item .si-desc { font-size: 10.5px; color: var(--text-sub); line-height: 1.35; }
+.shop-item .si-price {
+  font-size: 12px;
+  font-weight: 800;
+  color: #ffe9a8;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.shop-item.owned { border-color: rgba(85, 239, 196, 0.55); background: rgba(85, 239, 196, 0.1); }
+.shop-item.owned .si-price { color: #55efc4; }
+.shop-item.cant { opacity: 0.55; }
+.shop-item.cant .si-price { color: #ff8a80; }
+
+/* ----- landscape extra tweaks ----- */
+@media (orientation: landscape) {
+  #joystick {
+    bottom: calc(var(--pad-bottom) + 12px);
+    width: 100px;
+    height: 100px;
+  }
+  #joy-knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+  .mid-hud { bottom: calc(var(--pad-bottom) + 132px); }
+  .toast { bottom: calc(var(--pad-bottom) + 18px); }
+  .drive-bar { bottom: calc(var(--pad-bottom) + 14px); right: calc(var(--pad-right) + 12px); left: auto; transform: none; }
+  .shop-card { max-width: 430px; }
+  .shop-items { flex-direction: row; flex-wrap: wrap; }
+  .shop-item { width: calc(50% - 4px); }
+}
+
+@media (max-width: 430px) {
+  .icon-btn { width: 31px; height: 31px; font-size: 14px; border-radius: 10px; }
+  .coin-chip { height: 31px; padding: 0 7px; font-size: 11.5px; }
+  .top-tools { gap: 4px; }
+  .char-name { font-size: 12.5px; gap: 4px; }
+  .mood-tag { display: none; }
+  .char-trait { max-width: 150px; }
+  .stats-grid { gap: 4px; padding: 6px 8px; }
+  .stat-label-row { font-size: 10px; }
+}
+
+@media (max-height: 430px) {
+  .toast { bottom: calc(var(--pad-bottom) + 68px); }
+  .drive-bar { bottom: calc(var(--pad-bottom) + 8px); }
+}
+
+/* ----- compact header: keep the zone chip visible on phones ----- */
+@media (max-width: 560px) {
+  .mood-tag { display: none; }
+}
+@media (orientation: landscape) {
+  .top-hud { width: min(54vw, 460px); }
+}
+@media (orientation: landscape) and (max-width: 900px) {
+  .icon-btn { width: 30px; height: 30px; font-size: 14px; border-radius: 10px; }
+  .coin-chip { height: 30px; padding: 0 6px; font-size: 11px; }
+  .top-tools { gap: 4px; }
+  .char-name > span:first-child { display: none; }
+  .mood-tag { display: none; }
+  .char-badge { padding: 5px 8px; gap: 7px; }
+  .char-avatar { width: 28px; height: 28px; font-size: 15px; }
+  .stats-grid { padding: 5px 8px; }
+}

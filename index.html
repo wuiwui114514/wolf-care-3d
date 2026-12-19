@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#141724" />
-  <title>胆小狼警官 · 3D Q版养成</title>
+  <title>胆小狗警 · 3D Q版养成 · 屋子与街道</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -12,7 +12,11 @@
 
   <!-- Floating speech bubble anchored to the wolf's head -->
   <div id="world-bubble" class="world-bubble hidden">
-    <div class="wb-sfx" id="wb-sfx"></div>
+    <div class="wb-top">
+      <span class="wb-voice">〰 正弦波语音</span>
+      <span class="wb-wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="wb-sfx" id="wb-sfx"></span>
+    </div>
     <div class="wb-text" id="wb-text"></div>
   </div>
 
@@ -25,13 +29,16 @@
           <div class="char-title">
             <div class="char-name">
               <span>胆小狗警</span>
+              <span class="zone-chip" id="zone-name">客厅</span>
               <span class="mood-tag" id="mood-tag">谦虚胆小</span>
             </div>
-            <div class="char-trait">总把别人的错和活往自己身上揽</div>
+            <div class="char-trait">胆小 · 谦虚 · 爱帮忙 · 总把别人的事揽到自己身上</div>
           </div>
         </div>
         <div class="top-tools">
-          <button class="icon-btn" id="btn-cam" title="视角与操作" aria-label="视角与操作">🎥</button>
+          <div class="coin-chip" title="金币"><span>💰</span><span id="coin-val">40</span></div>
+          <button class="icon-btn" id="btn-map" title="房间面板" aria-label="房间面板">🗺</button>
+          <button class="icon-btn" id="btn-cam" title="重置视角" aria-label="重置视角">🎥</button>
           <button class="icon-btn" id="btn-sound" title="开关音效" aria-label="开关音效">🔊</button>
           <button class="icon-btn" id="btn-help" title="玩法说明" aria-label="玩法说明">❔</button>
         </div>
@@ -62,16 +69,29 @@
       <button class="burden-pill hidden interactive" id="burden-pill">
         <span>📦 他又准备帮别人扛活/顶锅了！点击看看</span>
       </button>
-      <div class="touch-tip" id="touch-tip">拖动他走 · 点地板让他过去 · 拖动玩具逗他追</div>
+      <div class="touch-tip" id="touch-tip">左下摇杆 / 方向键让他走 · 点地板也能走 · 点门窗进出、上街逛商店</div>
+    </div>
+
+    <!-- Virtual joystick -->
+    <div id="joystick" class="interactive" aria-label="移动摇杆">
+      <div id="joy-knob"></div>
+      <span class="joy-hint">移动</span>
+    </div>
+
+    <!-- Driving bar (shown while in the car) -->
+    <div id="drive-bar" class="drive-bar interactive hidden">
+      <span class="drive-info">🚗 <b id="drive-car-name">小车</b> · 摇杆/方向键驾驶</span>
+      <button class="drive-btn" id="btn-horn">📢 喇叭</button>
+      <button class="drive-btn leave" id="btn-car-exit">🚪 下车</button>
     </div>
 
     <!-- Bottom Controls -->
     <div class="bottom-hud">
       <div class="sub-drawer hidden interactive" id="food-drawer">
-        <button class="food-chip" data-food="meat">🍖 烤肉排</button>
-        <button class="food-chip" data-food="pudding">🍮 草莓布丁</button>
-        <button class="food-chip" data-food="milk">🥛 温牛奶</button>
-        <button class="food-chip" data-food="bone">🦴 骨头饼干</button>
+        <button class="food-chip" data-food="meat">🍖 烤肉排 <em class="food-count" id="count-meat"></em></button>
+        <button class="food-chip" data-food="pudding">🍮 草莓布丁 <em class="food-count" id="count-pudding"></em></button>
+        <button class="food-chip" data-food="milk">🥛 温牛奶 <em class="food-count" id="count-milk"></em></button>
+        <button class="food-chip" data-food="bone">🦴 骨头饼干 <em class="food-count" id="count-bone"></em></button>
       </div>
 
       <div class="sub-drawer hidden interactive" id="weapon-drawer">
@@ -107,6 +127,11 @@
     </div>
   </div>
 
+  <!-- Fade overlay for room/street transitions -->
+  <div id="fade"></div>
+  <!-- Toast notifications -->
+  <div id="toast" class="toast hidden"></div>
+
   <!-- Chore / Burden event modal -->
   <div class="modal-backdrop hidden" id="event-modal">
     <div class="modal-card">
@@ -120,10 +145,52 @@
         </button>
         <button class="modal-btn secondary" id="modal-btn-let">
           <span>📦 随他帮忙扛下来</span>
-          <small>揽事+16 · 体力-8</small>
+          <small>揽事+16 · 体力-8 · 金币+8</small>
         </button>
       </div>
       <button class="modal-close" id="modal-btn-close" aria-label="关闭">×</button>
+    </div>
+  </div>
+
+  <!-- Choice modal (NPC talks, phone calls) -->
+  <div class="modal-backdrop hidden" id="choice-modal">
+    <div class="modal-card">
+      <span class="modal-badge" id="choice-badge">💬 对话</span>
+      <h3 class="modal-title" id="choice-title"></h3>
+      <p class="modal-desc" id="choice-desc"></p>
+      <div class="modal-actions" id="choice-actions"></div>
+      <button class="modal-close" id="choice-close" aria-label="关闭">×</button>
+    </div>
+  </div>
+
+  <!-- Shop modal -->
+  <div class="modal-backdrop hidden" id="shop-modal">
+    <div class="modal-card shop-card">
+      <span class="modal-badge" id="shop-badge">🛒 商店</span>
+      <h3 class="modal-title" id="shop-title">商店</h3>
+      <p class="modal-greet" id="shop-greet"></p>
+      <div class="shop-top">
+        <span class="shop-coins" id="shop-coins">💰 40</span>
+        <span class="shop-tip">买东西花金币，帮大家干活能赚金币</span>
+      </div>
+      <div class="shop-items" id="shop-items"></div>
+      <button class="modal-close" id="shop-close" aria-label="关闭">×</button>
+    </div>
+  </div>
+
+  <!-- Room map panel -->
+  <div class="modal-backdrop hidden" id="map-modal">
+    <div class="modal-card">
+      <span class="modal-badge">🏠 房间面板</span>
+      <h3 class="modal-title">要去哪儿？</h3>
+      <p class="modal-desc">屋子里有好几个房间，门外就是热闹的街道。点按钮直接过去，也可以走到门口点门进出。</p>
+      <div class="map-grid">
+        <button class="map-btn" data-zone="living"><span class="map-icon">🛋️</span><span class="map-name">客厅</span><small>床 · 玩具 · 电视 · 杂物堆</small></button>
+        <button class="map-btn" data-zone="kitchen"><span class="map-icon">🍳</span><span class="map-name">厨房</span><small>冰箱 · 灶台 · 洗碗池</small></button>
+        <button class="map-btn" data-zone="study"><span class="map-icon">📚</span><span class="map-name">书房</span><small>电脑 · 文件 · 电话 · 存钱罐</small></button>
+        <button class="map-btn street" data-zone="street"><span class="map-icon">🏙️</span><span class="map-name">街道</span><small>便利店 · 花店 · 咖啡店 · 汽车店</small></button>
+      </div>
+      <button class="modal-close" id="map-close" aria-label="关闭">×</button>
     </div>
   </div>
 
@@ -133,15 +200,21 @@
       <span class="modal-badge">🎮 怎么玩</span>
       <h3 class="modal-title">小狼警官互动指南</h3>
       <ul class="help-list">
-        <li>👆 <b>拖动他</b>：按住他的身体拖动，他就会蹲下翻身被拎着走（他不敢反抗，只会小声"呜…"）。</li>
-        <li>👣 <b>点地板</b>：他会快步走过去；<b>点警帽/头/胸口/尾巴</b> 是不同的害羞反应。</li>
-        <li>🔴 <b>拖动红色玩具</b>：他会摇着尾巴追上来抓，抓到会"汪！"一声开心地跳。</li>
-        <li>💕 <b>爱</b>：摸头/摸胸口/摸尾巴都会安心脸红，尾巴摇成螺旋桨。</li>
-        <li>👋 <b>打</b>：点「打」选武器——徒手、🧱板砖、🍳平底锅、📰报纸卷、🔫水枪，效果和台词都不同（他还以为是自己做错了）。</li>
-        <li>🍖 <b>吃</b>：选一种零食投喂，吃小口、还会想分给别人。</li>
-        <li>😴 <b>睡</b>：他会走到床边躺下，说梦话把别人没做完的活都揽了。</li>
-        <li>📦 右后角的杂物堆是他揽来的"别人的活"，点它可以拦下他。</li>
-        <li>🖱 双指缩放 / 空白处拖动旋转视角，横屏竖屏都支持。</li>
+        <li>🕹 <b>移动</b>：左下摇杆（或键盘 WASD / 方向键）让他走来走去；也可以点地板让他走过去。</li>
+        <li>🐾 <b>摸他</b>：<b>拖动他</b>会被拎起来；点警帽/头/胸口/尾巴是不同反应；拖动红色玩具他会追。</li>
+        <li>💬 <b>说话</b>：他不会说人话，气泡里的文字都是他把想法写在脸上的；声音全是<b>正弦波音节</b>——开心时音调上扬，委屈时往下掉，害怕时发抖。</li>
+        <li>💕 <b>爱</b>：摸摸抱抱，安心+、揽事-。</li>
+        <li>👋 <b>打</b>：徒手、板砖、平底锅、报纸卷、水枪——他会以为是自己做错了，揽事越打越高。</li>
+        <li>🍖 <b>吃</b>：选零食投喂。在便利店买来的会存进背包，喂的时候会多给安心/体力。</li>
+        <li>😴 <b>睡</b>：回客厅的床睡觉，恢复体力、减轻揽事。</li>
+        <li>🏠 <b>屋子</b>：点右上 🗺 打开<b>房间面板</b>去厨房、书房、街道；也可以点门。</li>
+        <li>🍳 <b>厨房</b>：冰箱找吃的、灶台给值夜班的大家做饭、洗碗池洗碗、垃圾桶倒垃圾、储物柜翻饼干。</li>
+        <li>📚 <b>书房</b>：电脑加班写报告、整理文件、接电话（可以揽下也可以拒绝）、摸摸存钱罐、在懒人沙发上休息。</li>
+        <li>🏙️ <b>街道</b>：便利店、花店、咖啡店、玩具书店、汽车店都能<b>花金币买东西</b>；还有自动贩卖机、扭蛋机、邮筒、长椅、垃圾桶。</li>
+        <li>🐱 <b>街上的人</b>：猫店长、同事大金、羊奶奶、兔兔小朋友、长椅上的小鸟——帮他们干活能赚金币，但"揽事"也会涨。也可以拦着他、让他学会拒绝。</li>
+        <li>🚗 <b>汽车</b>：在汽车店买一辆车，停在街边；点车坐进去，摇杆/方向键慢慢开，可以按喇叭、随时下车。</li>
+        <li>📦 <b>揽事小剧场</b>：定时出现别人推给他的活，拦下他或让他扛下来。</li>
+        <li>🖱 空白处拖动旋转视角、双指/滚轮缩放；手机横屏和竖屏都支持。</li>
       </ul>
       <button class="modal-btn primary full" id="help-btn-ok">知道啦</button>
     </div>
@@ -151,6 +224,7 @@
   <script src="js/audio.js"></script>
   <script src="js/wolfModel.js"></script>
   <script src="js/room.js"></script>
+  <script src="js/zones.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

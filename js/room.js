@@ -254,7 +254,7 @@ window.createRoomEnvironment = function (scene) {
     }
     plants.push(leaves);
   }
-  makePlant(-3.6, 1.4, 1.2);
+  makePlant(-4.25, 2.7, 1.1);
   makePlant(4.0, -1.4, 1.0);
   makePlant(0.1, -3.6, 0.85);
 
@@ -415,9 +415,42 @@ window.createRoomEnvironment = function (scene) {
   handM.position.z = 0.037;
   clock.add(handM);
 
+  // ---------------- DOORWAYS (door -> other rooms / outside) ----------------
+  function makeLabelTexture(text, bg, fg) {
+    const c = document.createElement('canvas');
+    c.width = 512; c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = bg; x.fillRect(0, 0, 512, 128);
+    x.strokeStyle = fg; x.lineWidth = 6; x.strokeRect(6, 6, 500, 116);
+    x.fillStyle = fg; x.font = 'bold 64px sans-serif';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(text, 256, 70);
+    return new THREE.CanvasTexture(c);
+  }
+  function addDoorway(x, z, yaw, label, partName) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = yaw;
+    roomGroup.add(g);
+    part(new THREE.BoxGeometry(1.6, 2.55, 0.14), M(0x3a4663, 0.9), partName, g).position.y = 1.275;
+    part(new THREE.BoxGeometry(0.92, 2.1, 0.08), matWood, partName, g).position.set(0, 1.05, 0.09);
+    part(new THREE.BoxGeometry(0.5, 0.9, 0.02), M(0x6f4a33, 0.7), partName, g).position.set(0, 1.3, 0.135);
+    part(new THREE.BoxGeometry(0.1, 0.08, 0.1), matGold, partName, g).position.set(0.32, 1.0, 0.15);
+    const sign = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.32, 0.34),
+      new THREE.MeshBasicMaterial({ map: makeLabelTexture(label, '#1f2a44', '#ffe9a8'), transparent: true })
+    );
+    sign.position.set(0, 2.3, 0.085);
+    sign.userData.part = partName;
+    g.add(sign);
+  }
+  // front door on the right wall -> street; inner door on the left wall -> kitchen
+  addDoorway(3.5, -1.4, -Math.PI / 2, '大门 → 街道', 'exit:street');
+  addDoorway(-3.5, 1.9, Math.PI / 2, '里屋 → 厨房', 'exit:kitchen');
+
   // ---------------- LIGHTS ----------------
   const hemi = new THREE.HemisphereLight(0xffeede, 0x2c344d, 0.85);
-  scene.add(hemi);
+  roomGroup.add(hemi);
   const dir = new THREE.DirectionalLight(0xfff1dc, 1.25);
   dir.position.set(3.2, 6.0, 4.2);
   dir.castShadow = true;
@@ -426,11 +459,11 @@ window.createRoomEnvironment = function (scene) {
   dir.shadow.camera.left = -4.5; dir.shadow.camera.right = 4.5;
   dir.shadow.camera.top = 4.5; dir.shadow.camera.bottom = -4.5;
   dir.shadow.bias = -0.0008;
-  scene.add(dir);
+  roomGroup.add(dir);
   const rim = new THREE.DirectionalLight(0x8bb8ff, 0.5);
-  rim.position.set(-3, 3, -3); scene.add(rim);
+  rim.position.set(-3, 3, -3); roomGroup.add(rim);
   const lampLight = new THREE.PointLight(0xffa94d, 0.35, 7);
-  lampLight.position.set(-2.0, 2.2, -2.0); scene.add(lampLight);
+  lampLight.position.set(-2.0, 2.2, -2.0); roomGroup.add(lampLight);
 
   // ---------------- PARTICLES ----------------
   function makeTex(symbol, color) {
@@ -471,10 +504,36 @@ window.createRoomEnvironment = function (scene) {
     new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
   );
   marker.rotation.x = -Math.PI / 2; marker.position.y = 0.02; marker.visible = false;
-  roomGroup.add(marker);
+  scene.add(marker);
   let markerT = 0;
   function showMarker(x, z) {
     marker.position.set(x, 0.02, z); marker.visible = true; markerT = 0.9;
+  }
+
+  // Particles + tap marker live in the root scene so they keep animating while
+  // the wolf is in another room/zone (game.js calls updateFx every frame).
+  function updateFx(dt) {
+    if (marker.visible) {
+      markerT -= dt;
+      const p = 1 - Math.max(0, markerT) / 0.9;
+      marker.scale.setScalar(1 + p * 0.6);
+      marker.material.opacity = Math.max(0, markerT / 0.9);
+      if (markerT <= 0) marker.visible = false;
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        scene.remove(p.sprite); p.sprite.material.dispose(); particles.splice(i, 1); continue;
+      }
+      const pr = p.life / p.maxLife;
+      p.sprite.position.x += p.vx * dt;
+      p.sprite.position.y += p.vy * dt;
+      p.sprite.position.z += p.vz * dt;
+      p.sprite.material.opacity = 1 - pr * pr;
+      const sc = p.baseScale * (1 + pr * 0.45);
+      p.sprite.scale.set(sc, sc, 1);
+    }
   }
 
   let nightMix = 0;
@@ -557,27 +616,6 @@ window.createRoomEnvironment = function (scene) {
       foodGroup.rotation.y = elapsed * 1.8;
       foodGroup.position.y = 0.78 + Math.sin(elapsed * 5) * 0.03;
     }
-    if (marker.visible) {
-      markerT -= dt;
-      const p = 1 - Math.max(0, markerT) / 0.9;
-      marker.scale.setScalar(1 + p * 0.6);
-      marker.material.opacity = Math.max(0, markerT / 0.9);
-      if (markerT <= 0) marker.visible = false;
-    }
-    for (let i = particles.length - 1; i >= 0; i--) {
-      const p = particles[i];
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        scene.remove(p.sprite); p.sprite.material.dispose(); particles.splice(i, 1); continue;
-      }
-      const pr = p.life / p.maxLife;
-      p.sprite.position.x += p.vx * dt;
-      p.sprite.position.y += p.vy * dt;
-      p.sprite.position.z += p.vz * dt;
-      p.sprite.material.opacity = 1 - pr * pr;
-      const sc = p.baseScale * (1 + pr * 0.45);
-      p.sprite.scale.set(sc, sc, 1);
-    }
   }
 
   return {
@@ -586,6 +624,7 @@ window.createRoomEnvironment = function (scene) {
     bedWorld: bedLocalToWorld(0.05, 0.2),
     bedAngle: BED.angle, pilePos: PILE,
     tablePos: { x: 2.9, z: 0.3 }, ROOM_SIZE, update,
+    group: roomGroup, lights: { hemi, dir, rim, lampLight }, updateFx,
     swingWeapon(name) { const w = weapons[name]; if (w && w.swingT < 0) w.swingT = 0; }
   };
 };
