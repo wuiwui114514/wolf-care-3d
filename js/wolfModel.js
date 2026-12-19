@@ -640,7 +640,8 @@ window.createWolfModel = function () {
       seg.rotation.x += ((base - tailDroop * 0.35) - seg.rotation.x) * k;
       seg.rotation.z += ((wag * (i === 0 ? 0.45 : 0.25) + (i > 0 ? -0.08 : 0)) - seg.rotation.z) * k;
     });
-    tailPivot.rotation.x += ((TAIL_BASE + tailDroop * 0.7) - tailPivot.rotation.x) * k;
+    const tailTargetX = state === 'sleep' ? Math.PI - 0.08 : TAIL_BASE + tailDroop * 0.7;
+    tailPivot.rotation.x += (tailTargetX - tailPivot.rotation.x) * k;
 
     if (heart.visible) {
       heart.position.y = 1.1 + Math.sin(elapsed * 3) * 0.05;
