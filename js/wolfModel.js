@@ -31,8 +31,7 @@ window.createWolfModel = function () {
     nose: mat(0x1b1b20, 0.18, 0.2),
     tongue: mat(0xe66b7d, 0.6),
     fang: mat(0xfffaf2, 0.35),
-    blush: mat(0xef8a96, 0.7, 0, { transparent: true, opacity: 0 }),
-    tailFur: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: true })
+    blush: mat(0xef8a96, 0.7, 0, { transparent: true, opacity: 0 })
   };
 
   function part(geo, material, name, parent) {
