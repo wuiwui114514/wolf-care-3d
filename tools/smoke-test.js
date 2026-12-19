@@ -199,7 +199,10 @@ function getEl(id) {
   return elements[id];
 }
 const docListeners = {};
+const body = getEl('body');
+body.classList.add('playing-game1');
 const document = {
+  body,
   getElementById: getEl,
   querySelector: (sel) => getEl('sel:' + sel),
   querySelectorAll: (sel) => {

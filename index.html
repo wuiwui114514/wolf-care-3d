@@ -4,10 +4,54 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#141724" />
-  <title>胆小狗警 · 3D Q版养成 · 屋子与街道</title>
+  <title>灰狼警官三部曲 · 故事合集</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="series.css" />
 </head>
-<body>
+<body class="collection-home">
+  <main id="collection-app" class="series-app">
+    <section id="collection-home" class="series-home" aria-labelledby="series-title">
+      <div class="series-home-inner">
+        <div class="series-brand"><span class="series-brand-icon">🐺</span><span>狼警官 · 故事合集</span></div>
+        <p class="series-kicker">一个角色，三种命运</p>
+        <h1 id="series-title">灰狼警官三部曲</h1>
+        <p class="series-intro">从温暖日常，到夜间巡行，再到一段阴暗的分支故事。选择一部开始。</p>
+        <div class="series-cards">
+          <article class="series-card series-card-one">
+            <div class="series-card-art">🏠 <span>🐺</span> ✨</div>
+            <div class="series-card-copy"><span class="series-number">第一部 · 日常养成</span><h2>胆小狗警</h2><p>陪他生活、探索街区、帮助邻居，也学会替自己拒绝。</p><button class="series-play" data-open-game="1">进入第一部 <span>→</span></button></div>
+          </article>
+          <article class="series-card series-card-two">
+            <div class="series-card-art">🌙 <span>🐺</span> 🚪</div>
+            <div class="series-card-copy"><span class="series-number">第二部 · 第一人称探索</span><h2>夜班之后</h2><p>用自己的视角走过家与街道；夜幕降临时，他又独自去值班。</p><button class="series-play" data-open-game="2">开始探索 <span>→</span></button></div>
+          </article>
+          <article class="series-card series-card-three">
+            <div class="series-card-art">🕯️ <span>🐺</span> 🌑</div>
+            <div class="series-card-copy"><span class="series-number">第三部 · 黑暗剧情</span><h2>第十二夜</h2><p>十二天的压迫逐渐逼近。包含恐吓、非血腥的伤害暗示与黑暗结局。</p><button class="series-play" data-open-game="3">进入剧情 <span>→</span></button></div>
+          </article>
+        </div>
+        <p class="series-footnote">建议戴耳机体验；第三部包含黑暗主题，可随时返回合集。</p>
+      </div>
+    </section>
+    <section id="episode-shell" class="episode-shell hidden" aria-live="polite">
+      <header class="episode-header">
+        <button id="episode-back" class="episode-back">← <span>合集</span></button>
+        <div><div id="episode-number" class="episode-number">第二部</div><h1 id="episode-title">夜班之后</h1></div>
+        <div id="episode-status" class="episode-status">白天 · 第 1 天</div>
+      </header>
+      <div class="episode-layout">
+        <div class="episode-viewport"><canvas id="episode-canvas" aria-label="游戏场景"></canvas><div id="episode-fade" class="episode-fade hidden"></div><div id="episode-overlay-note" class="episode-overlay-note"></div></div>
+        <div class="episode-panel">
+          <p id="episode-description" class="episode-description"></p>
+          <div id="episode-meter-wrap" class="episode-meter-wrap"><span id="episode-meter-label">安心</span><div class="episode-meter"><i id="episode-meter-fill"></i></div><b id="episode-meter-value">60</b></div>
+          <div id="episode-controls" class="episode-controls"></div>
+          <p class="episode-help" id="episode-help">方向键 / WASD 移动，也可使用屏幕方向按钮。</p>
+        </div>
+      </div>
+    </section>
+  </main>
+  <button id="series-return-game1" class="series-return hidden" aria-label="返回合集">📚 <span>合集</span></button>
+
   <div id="canvas-container"></div>
 
   <!-- Floating speech bubble anchored to the wolf's head -->
@@ -225,5 +269,6 @@
   <script src="js/room.js"></script>
   <script src="js/zones.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/series.js"></script>
 </body>
 </html>

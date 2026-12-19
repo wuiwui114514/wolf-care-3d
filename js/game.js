@@ -2160,6 +2160,12 @@
   }
 
   function animate(now) {
+    const bodyClasses = document.body && document.body.classList;
+    if (bodyClasses && !bodyClasses.contains('playing-game1')) {
+      clock.last = now;
+      setTimeout(() => requestAnimationFrame(animate), 220);
+      return;
+    }
     requestAnimationFrame(animate);
     const dt = Math.max(0, Math.min(0.05, (now - clock.last) / 1000));
     clock.last = now;
