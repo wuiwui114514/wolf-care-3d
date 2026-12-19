@@ -275,18 +275,21 @@ window.createWolfModel = function () {
     blush.rotation.y = s * 0.4;
   });
 
-  // ---------------- EARS ----------------
   const ears = [];
   [-1, 1].forEach((s) => {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.29, 0.32, -0.13);
+    pivot.position.set(s * 0.325, 0.265, -0.105);
     headPivot.add(pivot);
-    const outerEar = part(cone(0.058, 0.23), M.furDark, 'head', pivot);
-    outerEar.position.y = 0.115;
-    const innerEar = soft(cone(0.031, 0.145), M.scar, 'head', pivot);
-    innerEar.position.set(0, 0.105, 0.042);
-    innerEar.scale.set(0.72, 0.9, 0.42);
-    pivot.rotation.z = s * -0.14;
+    const outerEar = part(latheGeo([
+      [0, -0.055], [0.035, -0.052], [0.060, -0.025], [0.069, 0.012],
+      [0.056, 0.05], [0.036, 0.085], [0.015, 0.118], [0, 0.128]
+    ], 20, 0.56), M.furMid, 'head', pivot);
+    outerEar.position.y = 0.02;
+    const innerEar = soft(latheGeo([
+      [0, -0.03], [0.015, -0.02], [0.025, 0.005], [0.021, 0.03],
+      [0.012, 0.052], [0, 0.064]
+    ], 16, 0.18), M.scar, 'head', pivot);
+    innerEar.position.set(0, 0.018, 0.041);
     ears.push({ pivot, side: s });
   });
 
@@ -328,9 +331,10 @@ window.createWolfModel = function () {
   // mesh: narrow at the base, wide through the middle, pointed and drooping at
   // the tip.
   const tailSegments = [];
-  const TAIL_BASE = 2.02;
+  const TAIL_BASE = 0.12;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(-0.01, -0.045, -0.275);
+  // Sink the slim root slightly into the rump so the fur grows out of the body.
+  tailPivot.position.set(-0.01, 0.045, -0.285);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   const tailProfile = [
@@ -340,10 +344,10 @@ window.createWolfModel = function () {
   ];
   const tailCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, 0, 0),
-    new THREE.Vector3(0, -0.13, -0.025),
-    new THREE.Vector3(0.005, -0.27, -0.085),
-    new THREE.Vector3(0.01, -0.41, -0.16),
-    new THREE.Vector3(0.015, -0.55, -0.24)
+    new THREE.Vector3(0, 0.018, -0.13),
+    new THREE.Vector3(0.006, 0.025, -0.27),
+    new THREE.Vector3(0.012, -0.005, -0.39),
+    new THREE.Vector3(0.018, -0.075, -0.49)
   ]);
   const tailPositions = [], tailUvs = [], tailIndices = [];
   const tailRings = 24, tailSides = 14;
@@ -364,7 +368,7 @@ window.createWolfModel = function () {
     const p = tailCurve.getPointAt(t);
     const tan = tailCurve.getTangentAt(t).normalize();
     const side = new THREE.Vector3(tan.z, 0, -tan.x).normalize();
-    const up = new THREE.Vector3().crossVectors(side, tan).normalize();
+    const up = new THREE.Vector3().crossVectors(tan, side).normalize();
     const [rx, rz] = sampleTail(i);
     for (let j = 0; j < tailSides; j++) {
       const a = (j / tailSides) * Math.PI * 2;
@@ -390,6 +394,7 @@ window.createWolfModel = function () {
   const tailMesh = part(tailGeo, M.furMid, 'tail', tailPivot);
   const tailSwing = new THREE.Group();
   tailPivot.add(tailSwing);
+  tailSwing.add(tailMesh); // animate the visible tail, not only the hidden hit target
   tailSegments.push(tailSwing);
   const tailHandle = new THREE.Mesh(sphere(0.1, 10), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
@@ -481,8 +486,8 @@ window.createWolfModel = function () {
     t.headRX = Math.sin(elapsed * 1.5) * 0.02;
     t.headRY = Math.sin(elapsed * 0.75) * 0.05;
     t.headRZ = 0.035;
-    t.lShX = 0.08; t.lShZ = -0.48; t.lElX = -0.06;
-    t.rShX = 0.08; t.rShZ = 0.48; t.rElX = -0.06;
+    t.lShX = 0.08; t.lShZ = 0.34; t.lElX = -0.10;
+    t.rShX = 0.08; t.rShZ = -0.34; t.rElX = -0.10;
     t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0; t.rKneeX = 0;
     t.earDroop = 0.06;
     t.lidY = blinking ? 1.25 : 0.3;
@@ -499,8 +504,8 @@ window.createWolfModel = function () {
       t.headRX = 0.16 + slow * 0.02; t.headRZ = 0.12; t.headRY = 0.06;
       t.bodyRX = 0.0; t.bodyY = slow * 0.008;
       t.lidY = 1.3; t.earDroop = 0.35;
-      t.lShX = 0.02 + slow * 0.008; t.lShZ = -0.30; t.lElX = -0.16;
-      t.rShX = 0.02 - slow * 0.008; t.rShZ = 0.30; t.rElX = -0.16;
+      t.lShX = 0.04 + slow * 0.008; t.lShZ = 0.24; t.lElX = -0.18;
+      t.rShX = 0.04 - slow * 0.008; t.rShZ = -0.24; t.rElX = -0.18;
       t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0.02; t.rKneeX = 0.02;
       wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {
@@ -570,8 +575,8 @@ window.createWolfModel = function () {
     } else if (state === 'carry') {
       // carried pose: arms hang close to the sides, hands below the elbows
       t.bodyRX = -0.03;
-      t.lShX = 0.3; t.rShX = 0.3; t.lShZ = -0.16; t.rShZ = 0.16;
-      t.lElX = -0.42; t.rElX = -0.42;
+      t.lShX = 0.16; t.rShX = 0.16; t.lShZ = 0.38; t.rShZ = -0.38;
+      t.lElX = -0.22; t.rElX = -0.22;
       t.lHipX = 0.18; t.rHipX = 0.18; t.lKneeX = 0.22; t.rKneeX = 0.22;
       t.earDroop = 0.5; t.lidY = 0.95; t.headRX = 0.1;
       blushTarget = 0.35;
