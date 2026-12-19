@@ -286,10 +286,10 @@ window.createWolfModel = function () {
     ], 20, 0.56), M.furMid, 'head', pivot);
     outerEar.position.y = 0.02;
     const innerEar = soft(latheGeo([
-      [0, -0.03], [0.015, -0.02], [0.025, 0.005], [0.021, 0.03],
-      [0.012, 0.052], [0, 0.064]
-    ], 16, 0.18), M.scar, 'head', pivot);
-    innerEar.position.set(0, 0.018, 0.041);
+      [0, -0.032], [0.019, -0.022], [0.030, 0.005], [0.027, 0.032],
+      [0.016, 0.056], [0, 0.068]
+    ], 18, 0.52), M.scar, 'head', pivot);
+    innerEar.position.set(0, 0.018, 0.018);
     ears.push({ pivot, side: s });
   });
 
@@ -682,7 +682,7 @@ window.createWolfModel = function () {
     const tailWag = Math.sin(elapsed * wagSpeed) * wagAmp;
     tailSwing.rotation.z += (tailWag * 0.7 - tailSwing.rotation.z) * k;
     tailSwing.rotation.y += ((state === 'sleep' ? 0 : tailWag * 0.18) - tailSwing.rotation.y) * k;
-    const tailTargetX = state === 'sleep' ? Math.PI - 0.08 : TAIL_BASE + tailDroop * 0.7;
+    const tailTargetX = state === 'sleep' ? Math.PI / 2 : TAIL_BASE + tailDroop * 0.7;
     tailPivot.rotation.x += (tailTargetX - tailPivot.rotation.x) * k;
 
     if (heart.visible) {
