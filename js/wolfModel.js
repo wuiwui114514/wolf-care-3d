@@ -31,7 +31,8 @@ window.createWolfModel = function () {
     nose: mat(0x1b1b20, 0.18, 0.2),
     tongue: mat(0xe66b7d, 0.6),
     fang: mat(0xfffaf2, 0.35),
-    blush: mat(0xef8a96, 0.7, 0, { transparent: true, opacity: 0 })
+    blush: mat(0xef8a96, 0.7, 0, { transparent: true, opacity: 0 }),
+    tailFur: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0, vertexColors: true })
   };
 
   function part(geo, material, name, parent) {
@@ -165,12 +166,12 @@ window.createWolfModel = function () {
     // Cuff and mitten overlap slightly so there is no visible gap at the wrist.
     const cuff = part(new THREE.CylinderGeometry(0.055, 0.058, 0.055, 18), M.leather, 'arms', elbow);
     cuff.position.set(side * 0.01, -0.088, 0.005);
-    const paw = part(sphere(0.067, 18), M.leather, 'arms', elbow);
-    paw.position.set(side * 0.012, -0.143, 0.018);
-    paw.scale.set(0.9, 1.03, 1.12);
-    const thumb = part(sphere(0.028, 12), M.leather, 'arms', elbow);
-    thumb.position.set(side * 0.048, -0.14, 0.046);
-    thumb.scale.set(0.9, 1.25, 0.9);
+    const paw = part(sphere(0.052, 18), M.leather, 'arms', elbow);
+    paw.position.set(side * 0.01, -0.132, 0.016);
+    paw.scale.set(0.86, 1.05, 1.08);
+    const thumb = part(sphere(0.022, 12), M.leather, 'arms', elbow);
+    thumb.position.set(side * 0.039, -0.132, 0.043);
+    thumb.scale.set(0.9, 1.15, 0.9);
     return { shoulder, elbow };
   }
   const armL = buildArm(1), armR = buildArm(-1);
@@ -328,36 +329,32 @@ window.createWolfModel = function () {
   const badgeGem = soft(sphere(0.022, 8), M.amber, 'cap', capPivot);
   badgeGem.position.set(0, 0.125, 0.405);
 
-  // ---------------- BUSHY, CURVED TAIL ----------------
+  // ---------------- SHORT, CONTINUOUS WOLF TAIL ----------------
   const tailSegments = [];
-  const TAIL_BASE = 2.08;
+  const TAIL_BASE = 2.02;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(-0.015, -0.065, -0.235);
+  tailPivot.position.set(-0.01, -0.05, -0.225);
   tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
-  let parent = tailPivot;
-  [
-    { r: 0.095, len: 0.13, m: M.furDark },
-    { r: 0.12, len: 0.17, m: M.furMid },
-    { r: 0.14, len: 0.18, m: M.furMid },
-    { r: 0.115, len: 0.13, m: M.cream }
-  ].forEach((spec, i) => {
-    const seg = new THREE.Group();
-    seg.position.y = i === 0 ? 0 : -0.18;
-    parent.add(seg);
-    const tuft = part(new THREE.CapsuleGeometry(spec.r, spec.len, 8, 18), spec.m, 'tail', seg);
-    tuft.position.y = -spec.len * 0.48;
-    tuft.scale.set(1.02, 1.08, 0.94);
-    const curl = i === 0 ? 0 : -0.14 - i * 0.095;
-    seg.rotation.x = curl;
-    seg.userData.curl = curl;
-    tailSegments.push(seg);
-    parent = seg;
-  });
-  const tailHandle = new THREE.Mesh(sphere(0.12, 12), new THREE.MeshBasicMaterial({ visible: false }));
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0, -0.16, -0.015),
+    new THREE.Vector3(0.015, -0.30, -0.035),
+    new THREE.Vector3(0.02, -0.43, -0.06),
+    new THREE.Vector3(0.015, -0.54, -0.09)
+  ]);
+  const tailTube = part(new THREE.TubeGeometry(tailCurve, 20, 0.115, 12, false), M.furMid, 'tail', tailPivot);
+  tailTube.scale.set(1, 1, 0.88);
+  const tailTip = part(new THREE.SphereGeometry(0.13, 16, 12), M.cream, 'tail', tailPivot);
+  tailTip.position.set(0.015, -0.55, -0.095);
+  tailTip.scale.set(0.9, 1.1, 0.82);
+  const tailSwing = new THREE.Group();
+  tailPivot.add(tailSwing);
+  tailSegments.push(tailSwing);
+  const tailHandle = new THREE.Mesh(sphere(0.1, 10), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.y = -0.14;
-  tailSegments[1].add(tailHandle);
+  tailHandle.position.set(0, -0.3, 0);
+  tailSwing.add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------
   const box = new THREE.Group();
@@ -464,7 +461,7 @@ window.createWolfModel = function () {
       t.lidY = 1.3; t.earDroop = 0.35;
       t.lShX = -0.24 + slow * 0.015; t.lShZ = -0.24; t.lElX = -0.48;
       t.rShX = -0.24 - slow * 0.015; t.rShZ = 0.24; t.rElX = -0.48;
-      t.lHipX = 0.03; t.rHipX = -0.05; t.lKneeX = 0.06; t.rKneeX = 0.1;
+      t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0.02; t.rKneeX = 0.02;
       wagAmp = 0.02; tailDroop = 0.25;
     } else if (state === 'love') {
       t.headRX = -0.1; t.headRZ = 0.18 + Math.sin(elapsed * 3.5) * 0.03;
@@ -531,10 +528,12 @@ window.createWolfModel = function () {
       t.bodyY = Math.abs(Math.sin(p)) * 0.03;
       wagAmp = 0.2; wagSpeed = 3;
     } else if (state === 'carry') {
-      t.bodyRX = -0.06;
-      t.lShX = 0.85; t.rShX = 0.85; t.lShZ = -0.1; t.rShZ = 0.1;
-      t.lHipX = 0.35; t.rHipX = -0.3; t.lKneeX = 0.3; t.rKneeX = 0.25;
-      t.earDroop = 0.5; t.lidY = 0.95; t.headRX = 0.15;
+      // carried pose: arms hang close to the sides, hands below the elbows
+      t.bodyRX = -0.03;
+      t.lShX = 0.3; t.rShX = 0.3; t.lShZ = -0.16; t.rShZ = 0.16;
+      t.lElX = -0.42; t.rElX = -0.42;
+      t.lHipX = 0.18; t.rHipX = 0.18; t.lKneeX = 0.22; t.rKneeX = 0.22;
+      t.earDroop = 0.5; t.lidY = 0.95; t.headRX = 0.1;
       blushTarget = 0.35;
       wagAmp = 0.06; tailDroop = 0.3;
     } else if (state === 'shy') {
@@ -634,12 +633,9 @@ window.createWolfModel = function () {
     M.blush.opacity = blushLevel;
 
     tongue.scale.y += (0.6 - tongue.scale.y) * k;
-    const wag = Math.sin(elapsed * wagSpeed) * wagAmp;
-    tailSegments.forEach((seg, i) => {
-      const base = seg.userData.curl + tailCurl * 0.06;
-      seg.rotation.x += ((base - tailDroop * 0.35) - seg.rotation.x) * k;
-      seg.rotation.z += ((wag * (i === 0 ? 0.45 : 0.25) + (i > 0 ? -0.08 : 0)) - seg.rotation.z) * k;
-    });
+    const tailWag = Math.sin(elapsed * wagSpeed) * wagAmp;
+    tailSwing.rotation.z += (tailWag * 0.7 - tailSwing.rotation.z) * k;
+    tailSwing.rotation.y += ((state === 'sleep' ? 0 : tailWag * 0.18) - tailSwing.rotation.y) * k;
     const tailTargetX = state === 'sleep' ? Math.PI - 0.08 : TAIL_BASE + tailDroop * 0.7;
     tailPivot.rotation.x += (tailTargetX - tailPivot.rotation.x) * k;
 
