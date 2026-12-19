@@ -23,7 +23,7 @@
           </article>
           <article class="series-card series-card-two">
             <div class="series-card-art">🌙 <span>🐺</span> 🚪</div>
-            <div class="series-card-copy"><span class="series-number">第二部 · 第一人称 3D 探索</span><h2>夜班之后</h2><p>在 3D 走廊里亲自移动和转头；夜幕降临时，他会独自走去值班。</p><button class="series-play" data-open-game="2">开始探索 <span>→</span></button></div>
+            <div class="series-card-copy"><span class="series-number">第二部 · 3D 恐怖警员行动</span><h2>夜巡档案</h2><p>扮演灰狼「无」的警员助手：夜巡、审讯嫌疑人，再沿路线追捕逃犯。</p><button class="series-play" data-open-game="2">开始夜巡 <span>→</span></button></div>
           </article>
           <article class="series-card series-card-three">
             <div class="series-card-art">🕯️ <span>🐺</span> 🌑</div>
@@ -40,7 +40,12 @@
         <div id="episode-status" class="episode-status">白天 · 第 1 天</div>
       </header>
       <div class="episode-layout">
-        <div class="episode-viewport"><canvas id="episode-canvas" aria-label="游戏场景"></canvas><div id="episode-fade" class="episode-fade hidden"></div><div id="episode-overlay-note" class="episode-overlay-note"></div></div>
+        <div class="episode-viewport">
+          <canvas id="episode-canvas" aria-label="游戏场景"></canvas>
+          <div id="episode-fade" class="episode-fade hidden"></div>
+          <div id="episode-overlay-note" class="episode-overlay-note"></div>
+          <div id="episode-joystick" class="episode-joystick hidden" aria-label="移动摇杆" role="application"><div id="episode-joy-knob" class="episode-joy-knob"></div><span>移动</span></div>
+        </div>
         <div class="episode-panel">
           <p id="episode-description" class="episode-description"></p>
           <div id="episode-meter-wrap" class="episode-meter-wrap"><span id="episode-meter-label">安心</span><div class="episode-meter"><i id="episode-meter-fill"></i></div><b id="episode-meter-value">60</b></div>

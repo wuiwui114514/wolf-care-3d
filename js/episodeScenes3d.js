@@ -36,6 +36,7 @@
     const ambientWork = new T.AmbientLight(0x7180aa, 0.12); scene.add(ambientWork);
     const wall = mat(0xb6a89d), wallSide = mat(0xc5b9aa), floor = mat(0x7f6d63), ceiling = mat(0x8c8682), trim = mat(0x544b4a);
     const door = mat(0x594a45), panel = mat(0x39465d), brass = mat(0xd9b66a, 0.35, { metalness: 0.55 });
+    const routeBeaconMat = mat(0x668f9d, .35, { emissive: 0x244b58, emissiveIntensity: .58 });
     box(scene, [8, .22, 27], [0, -.12, -5], floor, 'hall-floor');
     box(scene, [8, .16, 27], [0, 4.15, -5], ceiling, 'hall-ceiling');
     box(scene, [.18, 4.15, 27], [-4.08, 2, -5], wall, 'left-hall-wall');
@@ -43,7 +44,7 @@
     // Baseboards and repeating floor seams establish strong depth cues.
     box(scene, [.08, .24, 26.7], [-3.96, .12, -5], trim);
     box(scene, [.08, .24, 26.7], [3.96, .12, -5], trim);
-    for (let z = 7; z >= -17; z -= 1.35) box(scene, [7.9, .018, .035], [0, .006, z], mat(0x544941));
+    for (let z = 7; z >= -17; z -= 1.35) box(scene, [.16, .028, .34], [0, .015, z], routeBeaconMat, 'patrol-route-beacon');
     // Side doors, wall lamps and framed notices.
     for (const z of [2.2, -4.0, -10.0]) {
       box(scene, [.04, 2.55, 1.45], [-3.96, 1.3, z], door, 'room-door');
@@ -68,40 +69,197 @@
     box(scene, [2.16, .05, .9], [0, .89, -15.9], mat(0x725b4c));
     box(scene, [.78, .05, .52], [0, 1.02, -15.92], mat(0x394c62));
     const workLamp = pointLamp(scene, [0, 2.3, -15.3], 0xffbe76, 0, 9);
-    const wolf = wolfActor(.68); wolf.root.position.set(0, 0, -2.5); scene.add(wolf.root);
-    let targetZ = -2.5, onNight = false, stateTimer = 0;
-    const setNight = (v) => {
-      onNight = !!v; targetZ = onNight ? -14.6 : -2.5;
-      scene.background.set(onNight ? 0x141a2b : 0xc7d4dc);
-      scene.fog.color.set(onNight ? 0x141a2b : 0xc7d4dc);
-      hemi.intensity = onNight ? .32 : 1.35;
-      sun.intensity = onNight ? .16 : 1.35;
-      ambientWork.intensity = onNight ? .3 : .12;
-      lamps.forEach((l) => { l.intensity = onNight ? .9 : .22; });
-      workLamp.intensity = onNight ? 2.1 : 0;
-      wolf.root.rotation.y = onNight ? Math.PI : 0;
-      wolf.setState(onNight ? 'walk' : 'walk', 0);
-      stateTimer = 0;
-    };
+
+    // Interview room: evidence table, lamp, one restrained but non-graphic suspect silhouette.
+    const interview = new T.Group(); interview.position.x = 20; interview.name = 'interview-room'; scene.add(interview);
+    const interviewFloor = mat(0x4b4649), interviewWall = mat(0x595155), tableWood = mat(0x4b3b36), chairMat = mat(0x292d39);
+    box(interview, [9, .22, 15], [0, -.12, -2], interviewFloor);
+    box(interview, [.18, 4.2, 15], [-4.6, 2, -2], interviewWall);
+    box(interview, [.18, 4.2, 15], [4.6, 2, -2], interviewWall);
+    box(interview, [9, 4.2, .18], [0, 2, -9.55], interviewWall);
+    box(interview, [2.4, .17, 1.35], [0, .92, -2.2], tableWood, 'interrogation-table');
+    for (const x of [-1.02, 1.02]) for (const z of [-2.65, -1.75]) box(interview, [.11, .88, .11], [x, .43, z], chairMat);
+    const interviewLight = pointLamp(interview, [0, 3.55, -2.8], 0xe5c593, .95, 8);
+    box(interview, [.7, .035, .46], [0, 1.03, -2.2], mat(0xa4957b));
+    box(interview, [.22, .08, .12], [.45, 1.05, -2.18], mat(0x303643));
+    // Humanoid figures are made from Three.js meshes, not sprites.
+    function makePerson(parent, x, y, z, colors, scale) {
+      const person = new T.Group(); person.position.set(x, y, z); person.scale.setScalar(scale || 1); person.userData.limbs = []; parent.add(person);
+      const torso = new T.Mesh(new T.CapsuleGeometry(.25, .48, 4, 8), mat(colors[0])); torso.position.y = .86; person.add(torso);
+      const head = new T.Mesh(new T.SphereGeometry(.2, 14, 12), mat(colors[1])); head.position.y = 1.48; head.scale.set(.88, 1.08, .86); person.add(head);
+      const hood = new T.Mesh(new T.SphereGeometry(.23, 12, 9), mat(colors[2] || colors[0])); hood.position.set(0, 1.48, -.045); hood.scale.set(.94, 1.08, .88); hood.material.side = T.DoubleSide; person.add(hood);
+      for (const side of [-1, 1]) {
+        const leg = new T.Mesh(new T.CapsuleGeometry(.095, .42, 3, 7), mat(0x262b35)); leg.position.set(side * .14, .25, .02); person.add(leg); person.userData.limbs.push({ mesh: leg, phase: side * Math.PI });
+        const arm = new T.Mesh(new T.CapsuleGeometry(.075, .36, 3, 7), mat(colors[0])); arm.position.set(side * .31, .9, .02); arm.rotation.z = side * -.15; person.add(arm); person.userData.limbs.push({ mesh: arm, phase: side * Math.PI + Math.PI / 2 });
+        const eye = new T.Mesh(new T.SphereGeometry(.025, 8, 6), mat(0x16161b)); eye.position.set(side * .067, 1.51, .165); person.add(eye);
+      }
+      return person;
+    }
+    const suspect = makePerson(interview, 0, .14, -3.5, [0x464855, 0x8d796e, 0x353541], .95);
+    suspect.rotation.y = Math.PI;
+    // A framed but deliberately blanked-out photograph hints that a former officer was removed from the roster.
+    box(interview, [1.35, 1.45, .06], [-3.3, 2.25, -9.35], mat(0x29292f));
+    box(interview, [.94, 1.04, .035], [-3.3, 2.28, -9.29], mat(0x11131b));
+    box(interview, [.26, .22, .04], [-3.3, 2.67, -9.25], mat(0x596274));
+    box(interview, [.48, .44, .04], [-3.3, 2.29, -9.25], mat(0x202530));
+    const sealedBadge = new T.Mesh(new T.OctahedronGeometry(.16, 0), mat(0x9a8a66, .4, { metalness: .3 }));
+    sealedBadge.position.set(-3.3, 1.84, -9.24); interview.add(sealedBadge);
+    const redPin = new T.Mesh(new T.SphereGeometry(.055, 8, 6), mat(0x9f3d4b, .5, { emissive: 0x4c111c, emissiveIntensity: .3 }));
+    redPin.position.set(3.45, 2.8, -9.22); interview.add(redPin);
+
+    // Outdoor pursuit lane: raised curbs, alley walls, route beacons and a moving suspect.
+    const alley = new T.Group(); alley.position.x = -20; alley.name = 'pursuit-alley'; scene.add(alley);
+    const alleyFloor = mat(0x292b31), alleyWall = mat(0x34343b), alleyBrick = mat(0x494247), beaconMat = mat(0x668f9d, .35, { emissive: 0x244b58, emissiveIntensity: .55 });
+    box(alley, [9, .22, 28], [0, -.12, -5], alleyFloor);
+    box(alley, [.22, 4.8, 28], [-4.6, 2.25, -5], alleyWall);
+    box(alley, [.22, 4.8, 28], [4.6, 2.25, -5], alleyBrick);
+    box(alley, [9, 4.8, .22], [0, 2.25, -19], alleyWall);
+    box(alley, [.08, .35, 27.8], [-4.43, .16, -5], mat(0x6c5351));
+    box(alley, [.08, .35, 27.8], [4.43, .16, -5], mat(0x6c5351));
+    for (let z = 6; z > -18; z -= 3) {
+      box(alley, [.22, .08, .8], [0, .015, z], beaconMat, 'patrol-route-beacon');
+    }
+    for (const p of [[-3.2, .6, -1], [3.15, .55, -7], [-3.1, .65, -12]]) {
+      box(alley, [1.1, 1.1, 1.1], p, mat(0x4f4847));
+    }
+    for (const z of [3, -4, -11, -17]) {
+      box(alley, [.75, .07, .25], [-3.65, 4.05, z], mat(0x99929a, .4, { emissive: 0xb8a8b9, emissiveIntensity: .22 }));
+    }
+    const alleyLampA = pointLamp(alley, [-3.5, 3.8, -2], 0xc4c2d0, .55, 8);
+    const alleyLampB = pointLamp(alley, [3.4, 3.8, -12], 0xe48e71, .42, 8);
+    const runner = makePerson(alley, 0, 0, -8, [0x292832, 0x766d69, 0x1b1b22], 1.02);
+    runner.rotation.y = Math.PI;
+    const echo = wolfActor(.67); echo.root.position.set(0, 0, -14.7); echo.root.rotation.y = Math.PI; echo.root.visible = false;
+    const echoMaterials = [];
+    echo.root.traverse((o) => {
+      if (!o.isMesh || !o.material) return;
+      const list = Array.isArray(o.material) ? o.material : [o.material];
+      const copies = list.map((source) => {
+        const m = source.clone();
+        if (m.color) m.color.set(0x8390a5);
+        if (m.emissive) { m.emissive.set(0x28354d); m.emissiveIntensity = .35; }
+        m.transparent = true; m.depthWrite = false; m.opacity = 0;
+        echoMaterials.push(m); return m;
+      });
+      o.material = Array.isArray(o.material) ? copies : copies[0];
+    });
+    scene.add(echo.root);
+    const wolf = echo;
+    let echoLevel = 0, mode = 'patrol', anchorX = 0, playerX = 0, playerZ = 5.8, moveX = 0, moveY = 0, runnerZ = -8, runnerX = 0, runnerEscaped = false;
+    let onNight = true, tension = 0;
+    function setNight(v) {
+      onNight = !!v;
+      scene.background.set(onNight ? 0x101522 : 0xc7d4dc);
+      scene.fog.color.set(onNight ? 0x101522 : 0xc7d4dc);
+      hemi.intensity = onNight ? .28 : 1.35;
+      sun.intensity = onNight ? .12 : 1.35;
+      ambientWork.intensity = onNight ? .2 : .12;
+      lamps.forEach((l) => { l.intensity = onNight ? .72 : .22; });
+      workLamp.intensity = onNight ? .85 : .12;
+      interviewLight.intensity = onNight ? .75 : .95;
+      alleyLampA.intensity = onNight ? .46 : .7;
+      alleyLampB.intensity = onNight ? .3 : .5;
+      wolf.root.visible = false;
+    }
+    function setMode(next) {
+      mode = next;
+      anchorX = mode === 'interrogation' ? 20 : mode === 'chase' ? -20 : 0;
+      playerX = 0;
+      playerZ = mode === 'chase' ? 6.2 : 5.8;
+      moveX = 0; moveY = 0;
+      camera.position.set(anchorX + playerX, 1.62, playerZ);
+      camera.rotation.order = 'YXZ'; camera.rotation.x = mode === 'interrogation' ? -.035 : 0; camera.rotation.y = 0; camera.rotation.z = 0;
+      if (mode === 'chase') {
+        runnerZ = -8; runnerX = 0; runnerEscaped = false;
+        runner.position.set(anchorX + runnerX, 0, runnerZ); runner.visible = true;
+      } else if (mode === 'interrogation') runner.visible = false;
+      else runner.visible = false;
+      suspect.visible = mode === 'interrogation';
+      applyEcho(0);
+    }
+    function getRouteDistance() {
+      const center = mode === 'chase' ? Math.sin((playerZ + 4) * .16) * .72 : 0;
+      return Math.abs(playerX - center);
+    }
+    function getMetrics() {
+      const dx = runner.position.x - (anchorX + playerX), dz = runnerZ - playerZ;
+      return {
+        mode,
+        routeDistance: getRouteDistance(),
+        atInterviewDoor: mode === 'patrol' && playerZ < -12.6 && Math.abs(playerX) < 2.7,
+        suspectDistance: Math.hypot(dx, dz),
+        suspectEscaped: mode === 'chase' && runnerEscaped,
+        player: { x: playerX, z: playerZ },
+        runner: { x: runnerX, z: runnerZ }
+      };
+    }
+    function applyEcho(level) {
+      echoLevel = Math.max(0, Math.min(1, level));
+      const visible = mode === 'patrol' && echoLevel > .12;
+      wolf.root.visible = visible;
+      wolf.root.position.set(0, 0, -14.7 + Math.min(.6, echoLevel * .6));
+      echoMaterials.forEach((m) => { m.opacity = visible ? Math.min(.52, echoLevel * .58) : 0; });
+      if (visible) wolf.setState('idle', 0);
+    }
     return {
       scene, camera, wolf,
       setNight,
-      setComfort() { wolf.setState('love', 2); },
-      setCamera(x, z, yaw, pitch) {
-        camera.position.x = x; camera.position.z = z;
-        camera.rotation.order = 'YXZ'; camera.rotation.y = yaw; camera.rotation.x = pitch;
+      setMode,
+      getMode: () => mode,
+      getMetrics,
+      getPlayer: () => ({ x: playerX, z: playerZ }),
+      setMoveInput(x, y) { moveX = x; moveY = y; },
+      setComfort() { interviewLight.intensity = 1.1; },
+      setCamera(x, z, viewYaw, pitch) {
+        playerX = x; playerZ = z;
+        camera.position.set(anchorX + x, 1.62, z);
+        camera.rotation.order = 'YXZ'; camera.rotation.y = viewYaw; camera.rotation.x = pitch; camera.rotation.z = 0;
+      },
+      setTension(amount) {
+        tension = Math.max(0, Math.min(1, amount));
+        applyEcho(tension);
+        if (mode === 'patrol') {
+          lamps.forEach((l, i) => { l.intensity = onNight ? .72 - tension * (.2 + (i % 2) * .12) : .22; });
+          routeBeaconMat.emissiveIntensity = .58 - tension * .4;
+        } else if (mode === 'chase') {
+          alleyLampA.intensity = Math.max(.06, (onNight ? .46 : .7) - tension * .35);
+          alleyLampB.intensity = Math.max(.04, (onNight ? .3 : .5) - tension * .3);
+        }
+      },
+      setInterrogationLook(turn) {
+        suspect.rotation.y = Math.PI + (turn % 2 ? -.11 : .11);
+        interviewLight.intensity = .78 + (turn % 2) * .12;
       },
       resize(w, h) { camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix(); },
       update(dt, elapsed, stats) {
-        if (Math.abs(wolf.root.position.z - targetZ) > .04) {
-          wolf.root.position.z += Math.sign(targetZ - wolf.root.position.z) * Math.min(Math.abs(targetZ - wolf.root.position.z), dt * 1.1);
-          wolf.setState('walk', 0);
-        } else if (stateTimer === 0) {
-          wolf.root.position.z = targetZ;
-          wolf.setState(onNight ? 'helping' : 'idle', onNight ? 0 : 0);
-          stateTimer = 1;
+        const canMove = mode === 'patrol' || mode === 'chase';
+        if (canMove) {
+          const magnitude = Math.hypot(moveX, moveY);
+          const ix = magnitude > 1 ? moveX / magnitude : moveX;
+          const iy = magnitude > 1 ? moveY / magnitude : moveY;
+          const speed = mode === 'chase' ? 4.35 : 3.45;
+          playerX += (-Math.sin(camera.rotation.y) * iy + Math.cos(camera.rotation.y) * ix) * speed * dt;
+          playerZ += (-Math.cos(camera.rotation.y) * iy - Math.sin(camera.rotation.y) * ix) * speed * dt;
+          playerX = Math.max(-3.85, Math.min(3.85, playerX));
+          playerZ = Math.max(-17.5, Math.min(8.0, playerZ));
+          camera.position.set(anchorX + playerX, 1.62, playerZ);
         }
-        wolf.update(dt, elapsed, stats || { trust: 60, burden: 0 });
+        if (mode === 'chase' && !runnerEscaped) {
+          runnerZ -= dt * 1.36;
+          runnerX = Math.sin(elapsed * 1.15) * .62;
+          runner.position.set(anchorX + runnerX, 0, runnerZ);
+          runner.rotation.y = Math.PI + Math.sin(elapsed * 1.8) * .08;
+          runner.userData.limbs.forEach((limb) => { limb.mesh.rotation.x = Math.sin(elapsed * 10 + limb.phase) * .55; });
+          if (runnerZ < -18.4) runnerEscaped = true;
+        }
+        const actor = mode === 'interrogation' ? suspect : runner;
+        if (mode === 'patrol') {
+          const footstep = Math.sin(elapsed * 8) * Math.min(1, Math.hypot(moveX, moveY));
+          if (footstep) camera.position.y = 1.62 + Math.abs(footstep) * .018;
+          else camera.position.y += (1.62 - camera.position.y) * Math.min(1, dt * 10);
+        }
+        void actor;
+        wolf.update(dt, elapsed, stats || { trust: 25, burden: 40 });
       }
     };
   }

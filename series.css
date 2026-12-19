@@ -36,7 +36,13 @@ body.playing-game1 .series-return:not(.hidden) { display:flex !important; align-
 .episode-layout { width:min(100%,900px); margin:auto; display:grid; grid-template-columns:1fr; gap:12px; min-height:0; }
 .episode-viewport { position:relative; width:100%; height:min(44dvh,390px); min-height:230px; overflow:hidden; border-radius:20px; border:1px solid rgba(255,255,255,.12); background:#151827; box-shadow:0 14px 35px rgba(0,0,0,.28); touch-action:none; }
 #episode-canvas { display:block; width:100%; height:100%; }
-.episode-overlay-note { position:absolute; left:50%; top:14px; transform:translateX(-50%); min-height:24px; max-width:90%; padding:5px 11px; border-radius:99px; background:rgba(13,15,24,.5); color:#f5dfb7; text-align:center; font-size:11px; pointer-events:none; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.episode-overlay-note { position:absolute; z-index:3; left:50%; top:14px; transform:translateX(-50%); min-height:24px; max-width:90%; padding:5px 11px; border-radius:99px; background:rgba(13,15,24,.5); color:#f5dfb7; text-align:center; font-size:11px; pointer-events:none; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.episode-joystick { position:absolute; z-index:4; left:12px; bottom:12px; width:112px; height:112px; display:grid; place-items:center; border-radius:50%; background:radial-gradient(circle at 50% 45%,rgba(255,255,255,.16),rgba(20,24,38,.72) 70%); border:1.5px solid rgba(255,255,255,.24); box-shadow:0 6px 22px rgba(0,0,0,.35),inset 0 0 18px rgba(0,0,0,.35); touch-action:none; user-select:none; }
+.episode-joy-knob { position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; border:2px solid rgba(255,255,255,.45); background:radial-gradient(circle at 38% 32%,#ffe9b8,#e9c05e 55%,#b98a3a); box-shadow:0 4px 10px rgba(0,0,0,.4); pointer-events:none; will-change:transform; }
+.episode-joystick span { position:absolute; bottom:7px; color:rgba(255,255,255,.58); font-size:9px; font-weight:700; text-shadow:0 1px 3px #111; pointer-events:none; }
+.episode-overlay-note.route-warning { border:1px solid rgba(242,94,109,.72); background:rgba(57,12,24,.82); color:#ffd9dc; animation:routePulse .85s infinite alternate; }
+.episode-overlay-note.radio-whisper { border:1px solid rgba(181,174,210,.55); background:rgba(18,17,30,.84); color:#e5dff3; }
+@keyframes routePulse { from { opacity:.65; filter:blur(0); } to { opacity:1; filter:blur(.25px); box-shadow:0 0 18px rgba(209,60,82,.45); } }
 .episode-panel { width:min(100%,700px); margin:0 auto; border-radius:18px; padding:14px; background:rgba(255,255,255,.055); border:1px solid rgba(255,255,255,.09); }
 .episode-description { min-height:45px; white-space:pre-line; color:#ebe5df; font-size:13px; line-height:1.7; margin:0 0 11px; }
 .episode-meter-wrap { display:flex; align-items:center; gap:8px; margin-bottom:11px; font-size:10px; color:#b9b7c3; }

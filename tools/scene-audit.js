@@ -346,12 +346,24 @@ auditWolf('street');
     });
   };
   exploreWorld.resize(390, 300);
-  exploreWorld.setCamera(0.4, 4.2, 0.25, -0.04);
-  for (let i = 0; i < 24; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
   exploreWorld.setNight(true);
-  for (let i = 24; i < 360; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
-  exploreWorld.setNight(false);
-  for (let i = 360; i < 660; i++) exploreWorld.update(1 / 60, i / 60, { trust: 60, burden: 0 });
+  exploreWorld.setMode('patrol');
+  exploreWorld.setCamera(0, 5.8, 0, 0);
+  exploreWorld.setMoveInput(0, 1);
+  for (let i = 0; i < 420; i++) exploreWorld.update(1 / 60, i / 60, { trust: 45, burden: 0 });
+  const patrolMetrics = exploreWorld.getMetrics();
+  if (!patrolMetrics.atInterviewDoor) { problems++; console.log('  PROBLEM: episode 2 joystick cannot reach interview room'); }
+  exploreWorld.setMoveInput(0, 0);
+  exploreWorld.setMode('interrogation');
+  const interviewMetrics = exploreWorld.getMetrics();
+  if (interviewMetrics.mode !== 'interrogation') { problems++; console.log('  PROBLEM: episode 2 failed to switch to interrogation'); }
+  exploreWorld.setMode('chase'); exploreWorld.setMoveInput(0.8, 1);
+  for (let i = 300; i < 420; i++) exploreWorld.update(1 / 60, i / 60, { trust: 45, burden: 0 });
+  const chaseMetrics = exploreWorld.getMetrics();
+  if (chaseMetrics.mode !== 'chase' || chaseMetrics.suspectDistance < 0) { problems++; console.log('  PROBLEM: episode 2 pursuit metrics invalid'); }
+  exploreWorld.setTension(.7);
+  for (let i = 420; i < 450; i++) exploreWorld.update(1 / 60, i / 60, { trust: 20, burden: 40 });
+  exploreWorld.setMode('patrol'); exploreWorld.setTension(0);
   finiteTree(exploreWorld.scene, 'episode 2');
   const wolfBounds2 = new THREE.Box3().setFromObject(exploreWorld.wolf.root);
   if (wolfBounds2.isEmpty() || !Number.isFinite(wolfBounds2.min.x)) { problems++; console.log('  PROBLEM: episode 2 wolf model bounds invalid'); }

@@ -18,19 +18,25 @@
   let raf = 0;
   let lastFrame = 0;
   const held = new Set();
+  const joystick = $('episode-joystick');
+  const joyKnob = $('episode-joy-knob');
+  const stick = { active: false, pointerId: null, x: 0, y: 0 };
   let renderer = null;
   let exploreWorld = null;
   let darkWorld = null;
   let activeWorld = null;
   let yaw = 0, pitch = 0, pointerLook = null;
-  const STORE2 = 'wolf_series_episode2_v1';
+  const STORE2 = 'wolf_series_episode2_v2';
   const STORE3 = 'wolf_series_episode3_v1';
 
   function readStore(key, fallback) {
     try { return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key) || '{}')); }
     catch (_) { return Object.assign({}, fallback); }
   }
-  let explore = readStore(STORE2, { day: 1, night: false, playerX: 0, playerZ: 5.8, yaw: 0, pitch: 0, phaseSeconds: 0, trust: 60, nightsWorked: 0, line: '午后的屋子很安静。你听见走廊尽头传来轻轻的脚步声。' });
+  let explore = readStore(STORE2, { phase: 'patrol', playerX: 0, playerZ: 5.8, yaw: 0, pitch: 0, trust: 55, questions: 0, routeStress: 0, offRouteSeconds: 0, lastRadioLevel: 0, line: '新调来的助手警员。档案室说，灰狼「无」早已被推定死亡并封存档案；可今晚的巡逻对讲机里，仍有人用他的呼号应答。' });
+  if (!['patrol', 'interrogation', 'chase', 'result'].includes(explore.phase)) explore.phase = 'patrol';
+  if (!Number.isFinite(explore.questions)) explore.questions = 0;
+  if (!Number.isFinite(explore.routeStress)) explore.routeStress = 0;
   let dark = readStore(STORE3, { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' });
   const weapons = ['晾衣架', '木棍', '巴掌', '砖头', '木板', '平底锅', '大声责骂'];
   const keys = { ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
@@ -67,10 +73,13 @@
   }
   function updateHeader() {
     if (episode === 2) {
-      $('episode-number').textContent = '第二部 · 第一人称探索';
-      $('episode-title').textContent = '夜班之后';
-      status.textContent = (explore.night ? '夜晚' : '白天') + ' · 第 ' + explore.day + ' 天';
-      setMeter('安心', explore.trust, 100, 'linear-gradient(90deg,#67dfbf,#82a9ff)');
+      $('episode-number').textContent = '第二部 · 警员助手';
+      $('episode-title').textContent = '夜巡档案';
+      const labels = { patrol: '夜巡 · 1/3', interrogation: '审讯 · 2/3', chase: '追捕 · 3/3', result: '任务结案' };
+      status.textContent = labels[explore.phase] || labels.patrol;
+      const value = explore.phase === 'interrogation' ? Math.min(100, explore.questions * 50) : Math.max(0, 100 - Math.round(explore.routeStress || 0));
+      setMeter(explore.phase === 'interrogation' ? '口供线索' : explore.phase === 'result' ? '追捕结果' : '路线稳定', value, 100,
+        explore.phase === 'chase' && explore.routeStress > 35 ? 'linear-gradient(90deg,#cb4e62,#71364f)' : 'linear-gradient(90deg,#67dfbf,#82a9ff)');
     } else if (episode === 3) {
       $('episode-number').textContent = '第三部 · 黑暗剧情';
       $('episode-title').textContent = '第十二夜';
@@ -95,11 +104,12 @@
         if (!exploreWorld) exploreWorld = window.WolfEpisodeScenes.createExplore();
         activeWorld = exploreWorld;
         yaw = explore.yaw || 0; pitch = explore.pitch || 0;
-        activeWorld.setNight(explore.night);
+        activeWorld.setNight(true);
+        activeWorld.setMode(explore.phase === 'interrogation' ? 'interrogation' : explore.phase === 'chase' ? 'chase' : 'patrol');
         activeWorld.setCamera(Number.isFinite(explore.playerX) ? explore.playerX : 0, Number.isFinite(explore.playerZ) ? explore.playerZ : 5.8, yaw, pitch);
         renderExploreControls();
         setEpisodeCopy(explore.line);
-        $('episode-help').textContent = '第一人称 3D：拖动画面转向，方向键 / WASD 或屏幕按钮移动。夜晚他会自动去值班。';
+        $('episode-help').textContent = '你是灰狼「无」的警员助手。用左下摇杆巡逻、追捕；拖动画面转头。偏离蓝色路标会引来异常回应。';
       } else {
         if (!darkWorld) darkWorld = window.WolfEpisodeScenes.createDarkRoom();
         activeWorld = darkWorld;
@@ -129,7 +139,7 @@
     episode = 0;
     activeWorld = null;
     cancelAnimationFrame(raf);
-    held.clear();
+    held.clear(); resetStick();
     document.body.classList.remove('playing-episode', 'playing-game1');
     document.body.classList.add('collection-home');
     $('collection-app').classList.remove('hidden');
@@ -155,85 +165,124 @@
   returnButton.addEventListener('click', backToCollection);
 
   function renderExploreControls() {
-    controls.innerHTML = `
-      <div class="move-pad" aria-label="第一人称移动">
-        <button data-move="forward" aria-label="前进">▲</button>
-        <button data-move="left" aria-label="左移">◀</button>
-        <button data-move="back" aria-label="后退">▼</button>
-        <button data-move="right" aria-label="右移">▶</button>
-      </div>
-      <div class="episode-action-row">
-        <button class="episode-action" data-ep2="toggle-time"></button>
-        <button class="episode-action secondary" data-ep2="follow">跟上狼警官</button>
-        <button class="episode-action secondary" data-ep2="comfort">陪他值班</button>
-      </div>
-      <p class="episode-control-hint">昼夜会自动流转，也可点按钮跳过。狼警官夜里会自己去值班。</p>`;
-    updateExploreControls();
-    controls.querySelectorAll('[data-move]').forEach((button) => {
-      const start = (event) => { event.preventDefault(); held.add(button.dataset.move); button.classList.add('pressed'); };
-      const stop = () => { held.delete(button.dataset.move); button.classList.remove('pressed'); };
-      button.addEventListener('pointerdown', start);
-      button.addEventListener('pointerup', stop);
-      button.addEventListener('pointerleave', stop);
-      button.addEventListener('pointercancel', stop);
-    });
-    controls.querySelector('[data-ep2="toggle-time"]').addEventListener('click', toggleExploreTime);
-    controls.querySelector('[data-ep2="follow"]').addEventListener('click', followWolf);
-    controls.querySelector('[data-ep2="comfort"]').addEventListener('click', comfortWolf);
-  }
-  function updateExploreControls() {
-    const timeButton = controls.querySelector('[data-ep2="toggle-time"]');
-    if (!timeButton) return;
-    timeButton.textContent = explore.night ? '等到天亮 →' : '🌙 让夜幕降临';
-    const follow = controls.querySelector('[data-ep2="follow"]');
-    const comfort = controls.querySelector('[data-ep2="comfort"]');
-    follow.disabled = !explore.night;
-    comfort.disabled = !explore.night;
-    follow.classList.toggle('is-available', explore.night);
-    comfort.classList.toggle('is-available', explore.night);
-  }
-  function toggleExploreTime() {
-    explore.phaseSeconds = 0;
-    if (!explore.night) {
-      explore.night = true;
-      explore.wolfX = -0.62;
-      explore.nightsWorked += 1;
-      explore.line = '夜幕落下。狼警官像往常一样披上外套，先你一步前往值班室。你可以跟过去，陪他熬过这一夜。';
-      overlayNote.textContent = '夜班开始 · 狼警官已出发';
+    const mobileMove = explore.phase === 'patrol' || explore.phase === 'chase';
+    joystick.classList.toggle('hidden', !mobileMove);
+    stick.active = false; stick.x = 0; stick.y = 0; joyKnob.style.transform = 'translate(0px,0px)';
+    if (activeWorld && episode === 2) activeWorld.setMoveInput(0, 0);
+    if (explore.phase === 'patrol') {
+      controls.innerHTML = `<div class="episode-objective"><b>夜巡任务 01 · 前往审讯室</b><small>沿地面蓝色路标前进。检查失踪警员「无」的旧工位，寻找路线异常。</small></div>
+        <div class="episode-action-row"><button class="episode-action secondary" data-ep2="check-log">查看封存档案</button></div>
+        <p class="episode-control-hint">你是警员助手。用左下摇杆移动，拖动画面转头；按 WASD / 方向键也可移动。</p>`;
+      controls.querySelector('[data-ep2="check-log"]').addEventListener('click', checkOfficerLog);
+    } else if (explore.phase === 'interrogation') {
+      controls.innerHTML = `<div class="episode-objective"><b>审讯室 · 嫌疑人口供</b><small>嫌疑人一直盯着你身后的空椅子。选择问题追问。</small></div>
+        <div class="episode-action-row"><button class="episode-action secondary" data-ep2="ask" ${explore.questions >= 2 ? 'disabled' : ''}>问他：昨夜见过谁</button><button class="episode-action secondary" data-ep2="record" ${explore.questions >= 2 ? 'disabled' : ''}>出示封存门禁记录</button></div>
+        ${explore.questions >= 2 ? '<button class="episode-action" data-ep2="dispatch">收到无线电：街口发现目标，开始追捕 →</button>' : '<p class="episode-control-hint">至少问两项，才能锁定街口目标。</p>'}`;
+      controls.querySelector('[data-ep2="ask"]').addEventListener('click', () => questionSuspect('ask'));
+      controls.querySelector('[data-ep2="record"]').addEventListener('click', () => questionSuspect('record'));
+      const dispatch = controls.querySelector('[data-ep2="dispatch"]');
+      if (dispatch) dispatch.addEventListener('click', startPursuit);
+    } else if (explore.phase === 'chase') {
+      controls.innerHTML = `<div class="episode-objective"><b>追捕中 · 街区后巷</b><small id="pursuit-distance">目标正在前方逃跑……</small></div>
+        <p class="episode-control-hint">用左下摇杆追上目标，沿蓝色路标走；离开路线太远会出现异常干扰。</p>`;
     } else {
-      explore.night = false;
-      explore.wolfX = 0.58;
-      explore.day += 1;
-      explore.trust = Math.max(0, explore.trust - 2);
-      explore.line = '天亮了。狼警官拖着疲惫的步子回到走廊，还是先问你昨晚睡得好不好。';
-      overlayNote.textContent = '新的一天 · 第 ' + explore.day + ' 天';
+      controls.innerHTML = `<div class="episode-objective"><b>${explore.caught ? '追捕完成 · 嫌疑人已控制' : '追捕失败 · 目标消失在雾里'}</b><small>对讲机里短暂传出灰狼「无」的呼号，随后只剩静电。</small></div>
+        <div class="episode-action-row"><button class="episode-action secondary" data-ep2="return-patrol">返回警局继续夜巡</button></div>`;
+      controls.querySelector('[data-ep2="return-patrol"]').addEventListener('click', returnToPatrol);
     }
-    save();
-    if (activeWorld) activeWorld.setNight(explore.night);
-    updateHeader(); updateExploreControls(); setEpisodeCopy(explore.line);
+    updateHeader();
   }
-  function followWolf() {
-    if (!explore.night) return;
-    explore.playerX = 0; explore.playerZ = -9.2; explore.yaw = 0; explore.pitch = 0;
-    if (activeWorld) activeWorld.setCamera(explore.playerX, explore.playerZ, explore.yaw, explore.pitch);
-    explore.line = '你快步跟上他。值班室亮着一盏小灯，狼警官回头看见你，耳朵稍稍放松了一点。';
-    overlayNote.textContent = '你赶上了他';
+  function resetStick() {
+    stick.active = false; stick.pointerId = null; stick.x = 0; stick.y = 0;
+    joyKnob.style.transform = 'translate(0px,0px)';
+  }
+  function setStickFromEvent(event) {
+    const rect = joystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+    const max = Math.max(24, rect.width * .34);
+    let dx = event.clientX - cx, dy = event.clientY - cy;
+    const distance = Math.hypot(dx, dy);
+    if (distance > max) { dx = dx / distance * max; dy = dy / distance * max; }
+    stick.x = dx / max; stick.y = -dy / max;
+    joyKnob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
+  }
+  joystick.addEventListener('pointerdown', (event) => {
+    if (episode !== 2 || !['patrol', 'chase'].includes(explore.phase)) return;
+    event.preventDefault(); event.stopPropagation();
+    stick.active = true; stick.pointerId = event.pointerId;
+    if (joystick.setPointerCapture) joystick.setPointerCapture(event.pointerId);
+    setStickFromEvent(event);
+  });
+  joystick.addEventListener('pointermove', (event) => {
+    if (!stick.active || event.pointerId !== stick.pointerId) return;
+    event.preventDefault(); event.stopPropagation(); setStickFromEvent(event);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => joystick.addEventListener(type, (event) => {
+    if (event.pointerId === stick.pointerId || event.pointerId === undefined) resetStick();
+  }));
+
+  function checkOfficerLog() {
+    explore.line = '封存档案：灰狼「无」，状态为「死亡推定」。最后一条值班记录却比注销时间晚了 13 分钟。旁边的对讲机忽然亮了一下。';
+    overlayNote.textContent = '档案已调阅 · 记录时间相互矛盾';
+    overlayNote.classList.add('radio-whisper');
     save(); setEpisodeCopy(explore.line);
   }
-  function comfortWolf() {
-    if (!explore.night) return;
-    explore.trust = Math.min(100, explore.trust + 8);
-    if (activeWorld) activeWorld.setComfort();
-    explore.line = '你把热饮递给他，告诉他今晚可以一起值班。狼警官捧着杯子，轻轻点了点头。';
-    overlayNote.textContent = '安心 +8';
-    save(); updateHeader(); setEpisodeCopy(explore.line);
+  function enterInterview() {
+    if (explore.phase !== 'patrol') return;
+    explore.phase = 'interrogation'; explore.questions = 0;
+    explore.line = '你推开审讯室的门。嫌疑人坐在灯下，另一张椅子空着。桌上的旧警徽没有姓名，只有一道被磨掉的刻痕。';
+    activeWorld.setMoveInput(0, 0); activeWorld.setMode('interrogation');
+    activeWorld.setInterrogationLook(0);
+    overlayNote.classList.remove('route-warning'); overlayNote.classList.add('radio-whisper');
+    overlayNote.textContent = '审讯室 · 录音已启动';
+    save(); setEpisodeCopy(explore.line); renderExploreControls();
+  }
+  function questionSuspect(kind) {
+    if (explore.phase !== 'interrogation' || explore.questions >= 2) return;
+    explore.questions = Math.min(2, explore.questions + 1);
+    activeWorld.setInterrogationLook(explore.questions);
+    explore.line = kind === 'record'
+      ? '你把门禁记录推到桌面。嫌疑人低声说：「那个人每晚都会走过走廊。」记录显示，灰狼「无」在三周前已被推定死亡；但这段影像的时间戳，是昨夜。'
+      : '你问他昨夜见过谁。嫌疑人盯着空椅子：「他就在你身后，不是吗？」录音里随即出现一声陌生的呼吸。';
+    overlayNote.classList.add('radio-whisper');
+    overlayNote.textContent = explore.questions >= 2 ? '两份口供都指向昨夜的街口' : '录音波形出现第二道呼吸';
+    save(); setEpisodeCopy(explore.line); renderExploreControls();
+  }
+  function startPursuit() {
+    if (explore.phase !== 'interrogation' || explore.questions < 2) return;
+    explore.phase = 'chase'; explore.routeStress = 0; explore.offRouteSeconds = 0; explore.lastRadioLevel = 0;
+    explore.caught = false; explore.line = '警灯掠过窗户。嫌疑人猛地撞开后门冲进巷子——你抓起手电追了出去。';
+    activeWorld.setNight(true); activeWorld.setMode('chase'); activeWorld.setMoveInput(0, 0);
+    activeWorld.setTension(0); joystick.classList.remove('hidden');
+    overlayNote.classList.remove('route-warning'); overlayNote.classList.add('radio-whisper');
+    overlayNote.textContent = '追捕开始 · 别离开蓝色路标';
+    save(); setEpisodeCopy(explore.line); renderExploreControls();
+  }
+  function finishPursuit(caught) {
+    explore.phase = 'result'; explore.caught = !!caught;
+    explore.line = caught
+      ? '你在路灯尽头追上嫌疑人。制服过程中没有人受伤。对讲机却响起灰狼「无」的呼号：「搭档，别往没有灯的地方走。」'
+      : '嫌疑人钻进巷口的浓雾里。你停在蓝色路标边，听见身后的脚步声与你保持相同的距离。';
+    activeWorld.setMoveInput(0, 0); activeWorld.setTension(0);
+    overlayNote.classList.remove('route-warning'); overlayNote.classList.add('radio-whisper');
+    overlayNote.textContent = caught ? '目标已控制 · 无人受伤' : '目标失去踪迹 · 对讲机仍在回应';
+    save(); setEpisodeCopy(explore.line); renderExploreControls();
+  }
+  function returnToPatrol() {
+    explore.phase = 'patrol'; explore.routeStress = 0; explore.offRouteSeconds = 0; explore.lastRadioLevel = 0;
+    explore.playerX = 0; explore.playerZ = 5.8; explore.yaw = 0; explore.pitch = 0;
+    explore.line = '夜巡重新开始。蓝色路标指向审讯室；灰狼「无」的旧工位仍亮着一盏灯。';
+    yaw = 0; pitch = 0; activeWorld.setMode('patrol'); activeWorld.setTension(0);
+    overlayNote.classList.remove('route-warning'); overlayNote.classList.add('radio-whisper');
+    overlayNote.textContent = '夜巡 · 案卷未结';
+    save(); setEpisodeCopy(explore.line); renderExploreControls();
   }
   window.addEventListener('keydown', (event) => {
-    if (episode !== 2 || !keys[event.code]) return;
+    if (episode !== 2 || !['patrol', 'chase'].includes(explore.phase) || !keys[event.code]) return;
     event.preventDefault(); held.add(keys[event.code]);
   });
   window.addEventListener('keyup', (event) => { if (keys[event.code]) held.delete(keys[event.code]); });
-  window.addEventListener('blur', () => held.clear());
+  window.addEventListener('blur', () => { held.clear(); resetStick(); });
   const episodeViewport = document.querySelector('.episode-viewport');
   episodeViewport.addEventListener('pointerdown', (event) => {
     if (episode !== 2 && episode !== 3) return;
@@ -383,18 +432,63 @@
     lastFrame = now;
     const elapsed = now / 1000;
     if (episode === 2) {
-      explore.phaseSeconds = (explore.phaseSeconds || 0) + dt;
-      if (explore.phaseSeconds >= (explore.night ? 24 : 42)) toggleExploreTime();
-      const speed = dt * 3.1;
-      const forward = (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
-      const strafe = (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
-      explore.playerX += (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * speed;
-      explore.playerZ += (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * speed;
-      explore.playerX = Math.max(-3.45, Math.min(3.45, explore.playerX));
-      explore.playerZ = Math.max(-17.0, Math.min(7.2, explore.playerZ));
-      activeWorld.setCamera(explore.playerX, explore.playerZ, yaw, pitch);
+      const canMove = explore.phase === 'patrol' || explore.phase === 'chase';
+      let inputX = stick.active ? stick.x : 0;
+      let inputY = stick.active ? stick.y : 0;
+      inputX += (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
+      inputY += (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
+      const inputMagnitude = Math.hypot(inputX, inputY);
+      if (inputMagnitude > 1) { inputX /= inputMagnitude; inputY /= inputMagnitude; }
+      if (!canMove) { inputX = 0; inputY = 0; }
+      activeWorld.setMoveInput(inputX, inputY);
+      const metrics = activeWorld.getMetrics();
+      if (explore.phase === 'patrol') {
+        const target = Math.min(1, Math.max(0, (metrics.routeDistance - .52) / 1.75));
+        explore.routeStress += ((target * 100) - explore.routeStress) * Math.min(1, dt * (target > .01 ? 3.2 : 1.1));
+        activeWorld.setTension(explore.routeStress / 100);
+        if (target > .2) explore.offRouteSeconds += dt;
+        else explore.offRouteSeconds = Math.max(0, explore.offRouteSeconds - dt * .5);
+        const radioLevel = Math.round(target * 4);
+        if (radioLevel > (explore.lastRadioLevel || 0) && radioLevel >= 2) {
+          explore.line = radioLevel >= 3
+            ? '对讲机里传来灰狼「无」的声音：「搭档，你走错了。那条路没有尽头。」可频道日志显示，他的设备早已上缴。'
+            : '无线电响了一下。先是你的呼号，然后是另一个与你完全相同的声音。';
+          overlayNote.textContent = radioLevel >= 3 ? '信号来源：已注销的警员频道' : '路线偏离 · 无线电有第二道回声';
+          overlayNote.classList.add('radio-whisper'); setEpisodeCopy(explore.line);
+          explore.lastRadioLevel = radioLevel;
+        } else if (target < .05) {
+          explore.lastRadioLevel = 0;
+          overlayNote.classList.remove('route-warning');
+        }
+        if (target > .45 && explore.offRouteSeconds > 2) {
+          overlayNote.classList.remove('radio-whisper'); overlayNote.classList.add('route-warning');
+          overlayNote.textContent = '路线严重偏离 · 请沿蓝色标记返回';
+        }
+        if (metrics.atInterviewDoor) enterInterview();
+      } else if (explore.phase === 'chase') {
+        const target = Math.min(1, Math.max(0, (metrics.routeDistance - .58) / 1.65));
+        explore.routeStress += ((target * 100) - explore.routeStress) * Math.min(1, dt * 2.8);
+        activeWorld.setTension(Math.max(target, explore.routeStress / 100));
+        if (target > .42) {
+          explore.offRouteSeconds += dt;
+          overlayNote.classList.remove('radio-whisper'); overlayNote.classList.add('route-warning');
+          overlayNote.textContent = '偏出追捕路线 · 灯光正在消失';
+        } else {
+          explore.offRouteSeconds = Math.max(0, explore.offRouteSeconds - dt * .7);
+          overlayNote.classList.remove('route-warning');
+          if (explore.routeStress < 24) overlayNote.classList.remove('radio-whisper');
+        }
+        const distanceNode = controls.querySelector('#pursuit-distance');
+        if (distanceNode) distanceNode.textContent = '与目标距离：' + metrics.suspectDistance.toFixed(1) + ' 米 · 路线偏离 ' + Math.round(explore.routeStress) + '%';
+        if (metrics.suspectDistance < 1.45 && !metrics.suspectEscaped) finishPursuit(true);
+        else if (metrics.suspectEscaped) finishPursuit(false);
+      }
+      explore.playerX = metrics.player.x;
+      explore.playerZ = metrics.player.z;
+      yaw = activeWorld.camera.rotation.y; pitch = activeWorld.camera.rotation.x;
+      explore.yaw = yaw; explore.pitch = pitch;
       explore.saveTimer = (explore.saveTimer || 0) + dt;
-      if (explore.saveTimer > 2) { explore.saveTimer = 0; save(); }
+      if (explore.saveTimer > 1.5) { explore.saveTimer = 0; save(); }
     }
     activeWorld.update(dt, elapsed, { trust: episode === 2 ? explore.trust : 20, burden: episode === 3 ? dark.pressure * 7 : 0 });
     renderer.render(activeWorld.scene, activeWorld.camera);
