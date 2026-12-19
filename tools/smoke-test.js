@@ -102,7 +102,13 @@ class Ray {
     return target;
   }
 }
-function dummyGeo() { return { dispose() {} }; }
+function dummyGeo() {
+  return {
+    dispose() {},
+    scale() { return this; }, translate() { return this; }, rotateX() { return this; },
+    rotateY() { return this; }, rotateZ() { return this; }, applyMatrix4() { return this; }
+  };
+}
 class Mat {
   constructor(opts) {
     const o = Object.assign({}, opts || {});
@@ -142,6 +148,8 @@ const THREE = {
   CircleGeometry: dummyGeo, PlaneGeometry: dummyGeo, OctahedronGeometry: dummyGeo,
   TubeGeometry: dummyGeo, RingGeometry: dummyGeo, LatheGeometry: dummyGeo,
   CatmullRomCurve3: function () { return {}; },
+  Matrix4: class { makeRotationFromEuler() { return this; } makeScale() { return this; } multiplyMatrices() { return this; } multiply() { return this; } },
+  Euler: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } },
   Raycaster, Plane, Ray
 };
 
@@ -557,6 +565,21 @@ console.log('keyboard movement OK, state after release:', dbg.wolfState());
   if (moved < 0.2) throw new Error('carried wolf did not follow the pointer, moved ' + moved.toFixed(2));
   if (dbg.wolfState() === 'carry') throw new Error('still in carry state after release');
   console.log('drag-carry follows pointer: moved', moved.toFixed(2), '| state after drop', dbg.wolfState());
+}
+
+// ---- regression: he must not rotate on his own while standing ----
+{
+  dbg.goTo(0.5, 1.6);
+  for (let i = 0; i < 500 && sandbox.__raf; i++) frame();
+  if (dbg.walkInfo().active) throw new Error('walk to standing spot did not finish');
+  const yaw0 = dbg.wolfYaw();
+  let maxYawDelta = 0;
+  for (let i = 0; i < 600 && sandbox.__raf; i++) {
+    frame();
+    maxYawDelta = Math.max(maxYawDelta, Math.abs(dbg.wolfYaw() - yaw0));
+  }
+  if (maxYawDelta > 0.001) throw new Error('wolf rotated while standing still: ' + maxYawDelta.toFixed(4));
+  console.log('standing 10s: yaw delta', maxYawDelta.toFixed(4), '| state', dbg.wolfState());
 }
 
 console.log('SMOKE TEST PASSED');

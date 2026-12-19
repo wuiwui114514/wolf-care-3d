@@ -122,6 +122,7 @@ const THREE = vm.runInContext('THREE', ctx);
 const dbg = sandbox.__wolfCare;
 const cam = dbg.camera;
 const raycaster = new THREE.Raycaster();
+let problems = 0;
 
 run(90);
 
@@ -142,6 +143,29 @@ run(90);
     }
   });
   console.log('  lowest arm mesh y = ' + armMinY.toFixed(3) + ' (should be well above 0)');
+  {
+    // proportions without the tail: height vs width vs depth
+    const parts = {};
+    dbg.wolf.root.traverse((o) => { if (o.isMesh && o.userData.part) { (parts[o.userData.part] = parts[o.userData.part] || new THREE.Box3().makeEmpty()).expandByObject(o); } });
+    const noTail = new THREE.Box3();
+    Object.keys(parts).forEach((k) => { if (k !== 'tail' && k !== 'box' && parts[k].isEmpty() === false) noTail.union(parts[k]); });
+    const sz = noTail.getSize(new THREE.Vector3());
+    console.log('  wolf body (no tail) bbox: x ' + sz.x.toFixed(2) + ' y ' + sz.y.toFixed(2) + ' z ' + sz.z.toFixed(2));
+    const tailBox = parts.tail || new THREE.Box3().makeEmpty();
+    console.log('  tail bbox: y ' + tailBox.min.y.toFixed(2) + '..' + tailBox.max.y.toFixed(2) + ', z ' + tailBox.min.z.toFixed(2) + '..' + tailBox.max.z.toFixed(2));
+  }
+  {
+    const tp = dbg.wolf.tailEdge;
+    if (tp) {
+      const w = tp.getWorldPosition(new THREE.Vector3());
+      console.log('  tail handle world pos = (' + w.x.toFixed(2) + ', ' + w.y.toFixed(2) + ', ' + w.z.toFixed(2) + ') | wolf at (' + dbg.wolfPos().x.toFixed(2) + ', ' + dbg.wolfPos().z.toFixed(2) + ') yaw=' + dbg.wolf.root.rotation.y.toFixed(2));
+      // tail should be behind the wolf (opposite the facing direction)
+      const yaw = dbg.wolf.root.rotation.y;
+      const behind = (w.x - dbg.wolfPos().x) * Math.sin(yaw) + (w.z - dbg.wolfPos().z) * Math.cos(yaw);
+      console.log('  tail behind-ness (negative = behind):', behind.toFixed(2));
+      if (behind > 0.05) { problems++; console.log('  PROBLEM: tail is in front of the wolf'); }
+    }
+  }
   dbg.wolf.root.traverse((o) => {
     if (o.isMesh) {
       const b = new THREE.Box3().setFromObject(o);
@@ -211,7 +235,6 @@ function auditWolf(label) {
 
 const INTEREST = /^(exit:|shop:|npc:|car:|kitchen:|study:|street:|bed|chores|clock|table|weapon:|shelf|window|toy|box)/;
 const v = new THREE.Vector3();
-let problems = 0;
 auditWolf('living');
 
 function auditZone(id) {

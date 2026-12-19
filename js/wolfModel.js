@@ -1,6 +1,6 @@
-// Chibi 3D Wolf Officer — correctly proportioned (big head / small round body).
-// All sizes below are in real world units: feet at y=0, front = +Z.
-// Head radius ~0.33, body radius ~0.30, cap radius ~0.35, total height ~1.3.
+// Chibi 3D Wolf Officer — sculpted from primitives with lathe profiles so the
+// silhouette (torso, hips, head, cap) is smooth and organic instead of a pile
+// of spheres. Feet at y=0, front = +Z. Total height ≈ 1.22 (scaled 1.2 in game).
 window.createWolfModel = function () {
   const root = new THREE.Group();
   const rig = new THREE.Group();        // feet pivot: bobs / squashes / lies down
@@ -10,17 +10,19 @@ window.createWolfModel = function () {
   const mat = (color, roughness = 0.85, metalness = 0.04, extra) =>
     new THREE.MeshStandardMaterial(Object.assign({ color, roughness, metalness }, extra || {}));
   const M = {
-    furDark: mat(0x6d7688),
-    furMid: mat(0x939cad),
-    cream: mat(0xf5efe6),
+    furDark: mat(0x6d7688), furDarker: mat(0x5c6577),
+    furMid: mat(0x9aa3b4),
+    cream: mat(0xf7f2ea),
     scar: mat(0xd9736a, 0.7),
-    navy: mat(0x26335e, 0.6, 0.1),
-    navyDark: mat(0x181f39, 0.6, 0.1),
+    navy: mat(0x25325e, 0.6, 0.1),
+    navyDark: mat(0x171e38, 0.6, 0.1),
     visor: mat(0x111319, 0.25, 0.4),
     gold: mat(0xe9c05e, 0.35, 0.75),
     leather: mat(0x23262e, 0.5, 0.18),
+    leatherLight: mat(0x343840, 0.5, 0.18),
     metal: mat(0xaab3c2, 0.35, 0.75),
-    jeans: mat(0x2d3f63),
+    jeans: mat(0x2d3f63, 0.85),
+    jeansLight: mat(0x3c5280, 0.85),
     boot: mat(0x1c1e24, 0.55, 0.15),
     sole: mat(0x111216, 0.8),
     amber: mat(0xf6b23c, 0.25, 0.1, { emissive: 0x8a4c00, emissiveIntensity: 0.4 }),
@@ -39,178 +41,236 @@ window.createWolfModel = function () {
     if (parent) parent.add(m);
     return m;
   }
+  function soft(geo, material, name, parent) { // no shadow (small face details)
+    const m = part(geo, material, name, parent);
+    m.castShadow = false;
+    return m;
+  }
   const sphere = (r, seg = 18) => new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75));
-  const capsule = (r, len) => new THREE.CapsuleGeometry(r, len, 6, 10);
-  const cone = (r, h) => new THREE.ConeGeometry(r, h, 10);
+  const cone = (r, h) => new THREE.ConeGeometry(r, h, 8);
+
+  // Turn a profile [[radius, height], ...] (bottom -> top) into a solid of revolution.
+  function latheGeo(profile, segments, squashZ) {
+    const pts = [];
+    for (let i = 0; i < profile.length; i++) {
+      pts.push(new THREE.Vector2(profile[i][0], profile[i][1]));
+    }
+    const geo = new THREE.LatheGeometry(pts, segments || 24);
+    if (squashZ) geo.scale(1, 1, squashZ);
+    return geo;
+  }
+  // A pointed fur cone lying on the surface of a (possibly scaled) ellipsoid at
+  // spherical coords (phi = azimuth from +Z toward +X, theta = polar from +Y).
+  // The cone base sinks slightly into the body; its tip points outward.
+  function tuftGeo(radius, height, scale, phi, theta) {
+    const g = new THREE.ConeGeometry(radius, height, 7);
+    g.rotateX(Math.PI / 2); // tip now points +Z, base sits at -height/2
+    g.translate(0, 0, radius - height * 0.12);
+    const m = new THREE.Matrix4();
+    const rot = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(theta, phi, 0, 'YXZ'));
+    const scl = new THREE.Matrix4().makeScale(scale[0], scale[1], scale[2]);
+    m.multiplyMatrices(rot, scl);
+    g.applyMatrix4(m);
+    return g;
+  }
+  // Ellipsoid (rx, ry, rz) fur ruff: a ring of cones around +Z at a tilt from +Y.
+  // Spreads the tufts to both layers: lower layer points out/down, upper points up.
+  function ruffGeo(rx, ry, rz, count, options) {
+    const o = options || {};
+    const geos = [];
+    const phi0 = o.phi0 === undefined ? -Math.PI : -Math.PI;
+    for (let i = 0; i < count; i++) {
+      const phi = phi0 + (i / count) * Math.PI * 2 + (i % 2) * 0.25;
+      const theta = o.theta;
+      geos.push(tuftGeo(o.radius * (0.85 + 0.3 * ((i * 7) % 3) / 2), o.height * (0.9 + 0.2 * ((i * 5) % 3) / 2), [rx, ry, rz], phi, theta));
+    }
+    return geos;
+  }
 
   // ---------------- BODY (hip pivot at world y=0.335) ----------------
   const body = new THREE.Group();
-  body.position.y = 0.335;
+  body.position.y = 0.345;
   rig.add(body);
 
-  part(sphere(0.3, 22), M.furDark, 'torso', body).position.set(0, 0.1, 0);
-  const chest = part(sphere(0.21), M.cream, 'chest', body);
-  chest.position.set(0, 0.12, 0.16);
-  chest.scale.set(1, 0.95, 0.75);
+  // Torso: smooth rounded pear, waist narrower than chest and hips.
+  const torso = part(latheGeo([[0, -0.08], [0.16, -0.07], [0.25, -0.03], [0.29, 0.04], [0.30, 0.12], [0.285, 0.20], [0.24, 0.28], [0.16, 0.34], [0.0, 0.37]], 26, 0.86), M.furDark, 'torso', body);
+  torso.position.y = 0.02;
 
-  // little chest floofs
-  for (let i = 0; i < 3; i++) {
-    const tuft = part(cone(0.045, 0.1), M.cream, 'chest', body);
-    tuft.position.set((i - 1) * 0.075, 0.26 - Math.abs(i - 1) * 0.02, 0.26);
-    tuft.rotation.x = Math.PI * 0.9;
-    tuft.rotation.z = (i - 1) * 0.22;
-  }
+  // Cream chest patch with a soft notch-like edge (flattened ellipsoid on the front)
+  const chest = part(sphere(0.215, 20), M.cream, 'chest', body);
+  chest.position.set(0, 0.13, 0.155);
+  chest.scale.set(0.82, 1.08, 0.5);
 
-  // hips/trousers
-  const hipsMesh = part(sphere(0.27), M.jeans, 'torso', body);
-  hipsMesh.position.y = -0.06;
-  hipsMesh.scale.set(1, 0.6, 1);
-
-  const belt = part(new THREE.CylinderGeometry(0.275, 0.275, 0.065, 22), M.leather, 'torso', body);
-  belt.position.y = 0.01;
-  belt.scale.set(1, 1, 0.92);
-  part(new THREE.BoxGeometry(0.075, 0.055, 0.035), M.metal, 'torso', body).position.set(0, 0.01, 0.25);
-  [-1, 1].forEach((s) => {
-    const pouch = part(new THREE.BoxGeometry(0.075, 0.1, 0.08), M.leather, 'torso', body);
-    pouch.position.set(s * 0.245, -0.005, 0.08);
+  // chest floofs (three small tufts)
+  [[-0.075, 0.19, 0.27, 0.25], [0, 0.17, 0.285, 0], [0.075, 0.19, 0.27, -0.25]].forEach(([x, y, z, rz]) => {
+    const tuft = part(sphere(0.05, 10), M.cream, 'chest', body);
+    tuft.position.set(x, y, z);
+    tuft.scale.set(0.9, 1.5, 0.55);
+    tuft.rotation.z = rz;
+    tuft.rotation.x = -0.25;
   });
 
-  // harness straps across the chest
+  // hips / trousers (smooth rounded bottom, wider than the waist)
+  const hips = part(latheGeo([[0, -0.15], [0.13, -0.145], [0.22, -0.115], [0.275, -0.06], [0.29, -0.01], [0.285, 0.035], [0.27, 0.07]], 22, 0.84), M.jeans, 'torso', body);
+
+  // belt + buckle + pouches
+  const belt = part(new THREE.CylinderGeometry(0.282, 0.288, 0.07, 24), M.leather, 'torso', body);
+  belt.position.y = 0.03;
+  belt.scale.set(1, 1, 0.84);
+  part(new THREE.BoxGeometry(0.085, 0.06, 0.035), M.metal, 'torso', body).position.set(0, 0.03, 0.255);
+  [-1, 1].forEach((s) => {
+    const pouch = part(new THREE.BoxGeometry(0.075, 0.095, 0.075), M.leather, 'torso', body);
+    pouch.position.set(s * 0.235, 0.015, 0.085);
+    pouch.rotation.y = s * 0.5;
+    part(new THREE.BoxGeometry(0.06, 0.03, 0.08), M.leatherLight, 'torso', body).position.set(s * 0.24, 0.07, 0.085);
+  });
+  // a radio on the right shoulder strap
+  part(new THREE.BoxGeometry(0.06, 0.1, 0.045), M.leatherLight, 'torso', body).position.set(0.165, 0.235, 0.235);
+
+  // harness straps across the chest (two curved straps over the shoulders)
   [-1, 1].forEach((s) => {
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(s * 0.16, 0.36, 0.12),
-      new THREE.Vector3(s * 0.14, 0.25, 0.235),
-      new THREE.Vector3(s * 0.1, 0.1, 0.24),
-      new THREE.Vector3(s * 0.07, -0.02, 0.215)
+      new THREE.Vector3(s * 0.17, 0.36, 0.1),
+      new THREE.Vector3(s * 0.155, 0.26, 0.225),
+      new THREE.Vector3(s * 0.12, 0.12, 0.255),
+      new THREE.Vector3(s * 0.08, -0.01, 0.235)
     ]);
-    part(new THREE.TubeGeometry(curve, 14, 0.014, 5, false), M.leather, 'chest', body);
-    const clip = part(new THREE.BoxGeometry(0.045, 0.04, 0.025), M.metal, 'chest', body);
-    clip.position.set(s * 0.095, 0.16, 0.23);
+    part(new THREE.TubeGeometry(curve, 16, 0.014, 5, false), M.leather, 'chest', body);
+    part(new THREE.BoxGeometry(0.05, 0.04, 0.028), M.metal, 'chest', body).position.set(s * 0.124, 0.17, 0.245);
   });
 
-  // ---------------- BACK / BUTT (what you see when he faces away) ----------------
-  // Gives the back a tappable region so petting him from behind doesn't only hit the head.
+  // back: a soft butt patch for tappability + a couple of back tufts
   const backPatch = part(sphere(0.2, 16), M.furDark, 'butt', body);
-  backPatch.position.set(0, -0.04, -0.17);
-  backPatch.scale.set(1.25, 0.72, 0.5);
+  backPatch.position.set(0, -0.03, -0.17);
+  backPatch.scale.set(1.2, 0.7, 0.5);
 
   // ---------------- LEGS & BOOTS (feet at y≈0) ----------------
   function buildLeg(side) {
     const hip = new THREE.Group();
-    hip.position.set(side * 0.14, -0.05, 0); // world hip y = 0.27
+    hip.position.set(side * 0.145, -0.06, 0);
     body.add(hip);
-    const thigh = part(capsule(0.088, 0.04), M.jeans, 'legs', hip);
-    thigh.position.y = -0.07;
-    // cargo pocket on the outer side of the trousers (reference art detail)
-    const pocket = part(new THREE.BoxGeometry(0.075, 0.11, 0.1), M.navy, 'legs', hip);
-    pocket.position.set(side * 0.085, -0.075, 0.01);
+    const thigh = part(latheGeo([[0, -0.18], [0.085, -0.16], [0.095, -0.1], [0.1, -0.04], [0.09, 0.0], [0, 0.02]], 14, 0.95), M.jeans, 'legs', hip);
+    const pocket = part(new THREE.BoxGeometry(0.07, 0.105, 0.095), M.jeansLight, 'legs', hip);
+    pocket.position.set(side * 0.085, -0.08, 0.01);
+    part(new THREE.BoxGeometry(0.075, 0.03, 0.1), M.navy, 'legs', hip).position.set(side * 0.085, -0.032, 0.01);
     const knee = new THREE.Group();
-    knee.position.y = -0.105; // world knee y = 0.165
+    knee.position.y = -0.115;
     hip.add(knee);
-    const shin = part(capsule(0.07, 0.03), M.boot, 'legs', knee);
-    shin.position.y = -0.045;
-    const boot = part(sphere(0.095), M.boot, 'legs', knee);
-    boot.position.set(0, -0.085, 0.045);
-    boot.scale.set(1, 0.8, 1.32);
-    const sole = part(new THREE.BoxGeometry(0.195, 0.03, 0.27), M.sole, 'legs', knee);
-    sole.position.set(0, -0.155, 0.045); // bottom stays at floor level (y≈0)
+    // boot shaft
+    part(new THREE.CylinderGeometry(0.075, 0.08, 0.1, 14), M.boot, 'legs', knee).position.y = -0.025;
+    // boot toe (rounded, pointing forward)
+    const boot = part(sphere(0.092, 16), M.boot, 'legs', knee);
+    boot.position.set(0, -0.085, 0.05);
+    boot.scale.set(1.02, 0.78, 1.36);
+    // sole with a small heel step
+    part(new THREE.BoxGeometry(0.19, 0.022, 0.3), M.sole, 'legs', knee).position.set(0, -0.145, 0.05);
+    part(new THREE.BoxGeometry(0.16, 0.024, 0.07), M.sole, 'legs', knee).position.set(0, -0.145, -0.09);
     return { hip, knee };
   }
   const legL = buildLeg(1), legR = buildLeg(-1);
 
-  // ---------------- ARMS (short & chunky) ----------------
+  // ---------------- ARMS (short, with dark gloves) ----------------
   function buildArm(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.285, 0.23, 0); // world y 0.55
+    shoulder.position.set(side * 0.275, 0.245, 0);
     body.add(shoulder);
-    const upper = part(capsule(0.07, 0.05), M.furDark, 'arms', shoulder);
-    upper.position.y = -0.08;
+    const upper = part(sphere(0.082, 14), M.furDark, 'arms', shoulder);
+    upper.position.y = -0.05;
+    upper.scale.set(1, 1.3, 1);
     if (side === -1) {
-      const sc = part(new THREE.BoxGeometry(0.022, 0.06, 0.022), M.scar, 'arms', shoulder);
-      sc.position.set(-0.045, -0.065, 0.045);
+      const sc = part(new THREE.BoxGeometry(0.02, 0.055, 0.02), M.scar, 'arms', shoulder);
+      sc.position.set(-0.04, -0.06, 0.045);
       sc.rotation.z = 0.35;
     }
     const elbow = new THREE.Group();
-    elbow.position.y = -0.16;
+    elbow.position.y = -0.155;
     shoulder.add(elbow);
-    const fore = part(capsule(0.06, 0.04), M.furDark, 'arms', elbow);
-    fore.position.y = -0.06;
-    part(new THREE.CylinderGeometry(0.062, 0.058, 0.07, 12), M.leather, 'arms', elbow).position.y = -0.095;
-    const paw = part(sphere(0.075), M.leather, 'arms', elbow); // black glove
-    paw.position.y = -0.155; // world y ≈ 0.235, rests by the hip
-    const pads = part(sphere(0.042), M.furMid, 'arms', elbow);
-    pads.position.set(0, -0.18, 0.042);
-    pads.scale.set(1.1, 0.5, 0.9);
-    pads.castShadow = false;
+    const fore = part(sphere(0.068, 14), M.furDark, 'arms', elbow);
+    fore.position.y = -0.05;
+    fore.scale.set(1, 1.35, 1);
+    part(new THREE.CylinderGeometry(0.066, 0.06, 0.075, 14), M.leather, 'arms', elbow).position.y = -0.095;
+    const paw = part(sphere(0.078, 14), M.leather, 'arms', elbow); // glove
+    paw.position.y = -0.16;
+    paw.scale.set(1, 1.05, 1.1);
+    soft(sphere(0.04, 10), M.furMid, 'arms', elbow).position.set(0, -0.185, 0.045);
     return { shoulder, elbow };
   }
   const armL = buildArm(1), armR = buildArm(-1);
 
-  // ---------------- HEAD (world center y ≈ 0.87) ----------------
+  // ---------------- HEAD ----------------
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.43, 0.02); // world y 0.75
+  headPivot.position.set(0, 0.44, 0.02);
   body.add(headPivot);
 
-  const neckFur = part(sphere(0.19), M.cream, 'head', headPivot);
-  neckFur.position.y = 0.02;
-  neckFur.scale.set(1, 0.55, 0.9);
+  // cream neck ruff (collar)
+  const neck = part(sphere(0.21, 18), M.cream, 'head', headPivot);
+  neck.position.y = 0.015;
+  neck.scale.set(1, 0.55, 0.95);
+  // fur ruff tufts around the neck
+  ruffGeo(0.2, 0.55, 0.95, 9, { phi0: -Math.PI * 0.85, theta: 0.18, radius: 0.075, height: 0.12 }).forEach((g) => {
+    soft(g, M.cream, 'head', headPivot).position.y = 0.015;
+  });
 
-  const skull = part(sphere(0.34, 24), M.furMid, 'head', headPivot);
-  skull.position.y = 0.12;
-  skull.scale.set(1, 0.98, 1.02);
+  // skull (lathe profile: jaw tuck, wide cheeks, slightly flattened crown)
+  const skull = part(latheGeo([[0, -0.17], [0.15, -0.15], [0.25, -0.1], [0.32, -0.02], [0.345, 0.06], [0.345, 0.13], [0.31, 0.21], [0.24, 0.285], [0.14, 0.335], [0, 0.35]], 26), M.furMid, 'head', headPivot);
+  skull.position.y = 0.1;
 
-  // cheek floofs
+  // cheek floofs: fans of 3 pointed tufts each side
   [-1, 1].forEach((s) => {
-    const cheek = part(cone(0.105, 0.2), M.cream, 'head', headPivot);
-    cheek.position.set(s * 0.27, 0.06, 0.18);
-    cheek.rotation.z = s * -1.2;
-    cheek.rotation.x = 0.3;
+    [[0.18, 0.08, 0.2, 0.9, 0.55], [0.24, 0.02, 0.17, 0.95, 0.9], [0.3, 0.1, 0.1, 0.85, 0.25]].forEach(([r, y, z, rz, rx]) => {
+      const c = part(cone(0.085, 0.19), M.cream, 'head', headPivot);
+      c.position.set(s * r, y, z);
+      c.rotation.z = s * -1.25 + s * 0.1;
+      c.rotation.x = rx * 0.35;
+      c.rotation.y = rx * 0.55;
+    });
+    // small dark tuft on the temple
+    const t2 = soft(cone(0.06, 0.13), M.furDark, 'head', headPivot);
+    t2.position.set(s * 0.28, 0.2, 0.02);
+    t2.rotation.z = s * -1.3;
   });
 
   // snout
   const snoutPivot = new THREE.Group();
-  snoutPivot.position.set(0, 0.06, 0.28);
+  snoutPivot.position.set(0, 0.06, 0.27);
   headPivot.add(snoutPivot);
-  const muzzle = part(sphere(0.16), M.cream, 'head', snoutPivot);
-  muzzle.scale.set(1.05, 0.72, 0.85);
-  const bridge = part(sphere(0.145), M.furMid, 'head', snoutPivot);
-  bridge.position.set(0, 0.055, -0.03);
-  bridge.scale.set(1, 0.5, 0.8);
-  const scar = part(new THREE.BoxGeometry(0.065, 0.012, 0.012), M.scar, 'head', snoutPivot);
-  scar.position.set(0.04, 0.085, 0.07);
-   scar.rotation.set(0.1, 0.2, -0.25);
-  const nose = part(sphere(0.052), M.nose, 'head', snoutPivot);
-  nose.position.set(0, 0.025, 0.14);
-  nose.scale.set(1.25, 0.8, 0.9);
+  const muzzle = part(sphere(0.165, 18), M.cream, 'head', snoutPivot);
+  muzzle.position.set(0, -0.01, 0.05);
+  muzzle.scale.set(1.05, 0.74, 0.95);
+  const bridge = part(sphere(0.14, 16), M.furMid, 'head', snoutPivot);
+  bridge.position.set(0, 0.06, 0.0);
+  bridge.scale.set(0.95, 0.5, 0.9);
+  const scar = soft(new THREE.BoxGeometry(0.065, 0.012, 0.012), M.scar, 'head', snoutPivot);
+  scar.position.set(0.04, 0.085, 0.12);
+  scar.rotation.set(0.1, 0.2, -0.25);
+  const nose = part(sphere(0.055, 14), M.nose, 'head', snoutPivot);
+  nose.position.set(0, 0.03, 0.19);
+  nose.scale.set(1.25, 0.82, 0.9);
 
-  // m-shaped mouth
+  // w-shaped mouth
   const mouthMat = new THREE.MeshBasicMaterial({ color: 0x3a2f35 });
   [-1, 1].forEach((s) => {
-    const m = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.006, 4, 10, Math.PI), mouthMat);
-    m.position.set(s * 0.038, -0.035, 0.125);
+    const m = soft(new THREE.TorusGeometry(0.04, 0.007, 4, 10, Math.PI), mouthMat, 'head', snoutPivot);
+    m.position.set(s * 0.04, -0.035, 0.17);
     m.rotation.z = Math.PI;
-    snoutPivot.add(m);
   });
-  const tongue = part(capsule(0.03, 0.03), M.tongue, 'head', snoutPivot);
+  const tongue = soft(new THREE.CapsuleGeometry(0.03, 0.03, 6, 10), M.tongue, 'head', snoutPivot);
   tongue.rotation.x = Math.PI / 2;
-  tongue.position.set(0, -0.08, 0.11);
+  tongue.position.set(0, -0.075, 0.155);
   tongue.scale.set(1, 1, 0.4);
-  tongue.castShadow = false;
   [-1, 1].forEach((s) => {
-    const f = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.03, 6), M.fang);
-    f.position.set(s * 0.055, -0.06, 0.115);
+    const f = soft(new THREE.ConeGeometry(0.012, 0.03, 6), M.fang, 'head', snoutPivot);
+    f.position.set(s * 0.055, -0.06, 0.158);
     f.rotation.x = Math.PI;
-    snoutPivot.add(f);
   });
 
-  // chomp group (eating)
-   const chomp = new THREE.Group();
-  chomp.position.set(0, -0.07, 0.11);
+  // chomp group (eating / yawning)
+  const chomp = new THREE.Group();
+  chomp.position.set(0, -0.065, 0.15);
   chomp.visible = false;
   snoutPivot.add(chomp);
-  const inside = part(sphere(0.075, 12), mat(0x5a2530, 0.6), 'head', chomp);
-  inside.scale.set(1, 0.7, 0.7);
-  const chompTongue = part(sphere(0.05, 10), M.tongue, 'head', chomp);
+  soft(sphere(0.075, 12), mat(0x5a2530, 0.6), 'head', chomp).scale.set(1, 0.7, 0.7);
+  const chompTongue = soft(sphere(0.05, 10), M.tongue, 'head', chomp);
   chompTongue.position.set(0, -0.025, 0.015);
   chompTongue.scale.set(1, 0.5, 0.7);
 
@@ -218,118 +278,130 @@ window.createWolfModel = function () {
   const lids = [], brows = [];
   [-1, 1].forEach((s) => {
     const eyeG = new THREE.Group();
-    eyeG.position.set(s * 0.15, 0.16, 0.27);
-    eyeG.rotation.y = s * 0.32;
+    eyeG.position.set(s * 0.15, 0.155, 0.272);
+    eyeG.rotation.y = s * 0.34;
     headPivot.add(eyeG);
-    const iris = part(sphere(0.085, 14), M.amber, 'head', eyeG);
+    const iris = soft(sphere(0.085, 14), M.amber, 'head', eyeG);
     iris.scale.set(1, 1.15, 0.6);
-    const pupil = part(sphere(0.042, 10), M.black, 'head', eyeG);
+    const pupil = soft(sphere(0.045, 10), M.black, 'head', eyeG);
     pupil.position.z = 0.045;
-    pupil.scale.set(0.9, 1.2, 0.6);
-    const shine = new THREE.Mesh(sphere(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    pupil.scale.set(0.9, 1.25, 0.6);
+    const shine = soft(sphere(0.024, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
     shine.position.set(s * -0.025, 0.035, 0.062);
-    eyeG.add(shine);
-    const shine2 = new THREE.Mesh(sphere(0.012, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    const shine2 = soft(sphere(0.012, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 'head', eyeG);
     shine2.position.set(s * 0.028, -0.03, 0.058);
-    eyeG.add(shine2);
-
-    const lid = part(sphere(0.088, 12), M.furMid, 'head', eyeG);
+    const lid = soft(sphere(0.088, 12), M.furMid, 'head', eyeG);
     lid.position.y = 0.05;
     lid.scale.set(1.08, 0.3, 0.62);
-    lid.castShadow = false;
     lids.push(lid);
-
+    // brow
     const browG = new THREE.Group();
-    browG.position.set(s * 0.15, 0.28, 0.28);
-    browG.rotation.y = s * 0.32;
+    browG.position.set(s * 0.15, 0.275, 0.29);
+    browG.rotation.y = s * 0.34;
     headPivot.add(browG);
-    const brow = part(new THREE.CapsuleGeometry(0.014, 0.075, 4, 8), M.furDark, 'head', browG);
+    const brow = soft(new THREE.CapsuleGeometry(0.014, 0.075, 4, 8), M.furDark, 'head', browG);
     brow.rotation.z = Math.PI / 2 - s * 0.3;
-    brow.castShadow = false;
     brows.push(browG);
-
-    const blush = part(sphere(0.06, 12), M.blush, 'head', headPivot);
-    blush.position.set(s * 0.245, 0.045, 0.245);
+    // blush
+    const blush = soft(sphere(0.06, 12), M.blush, 'head', headPivot);
+    blush.position.set(s * 0.245, 0.04, 0.245);
     blush.scale.set(1.1, 0.55, 0.35);
     blush.rotation.y = s * 0.4;
-    blush.castShadow = false;
   });
 
   // ---------------- EARS ----------------
   const ears = [];
   [-1, 1].forEach((s) => {
     const pivot = new THREE.Group();
-    pivot.position.set(s * 0.22, 0.36, -0.03);
+    pivot.position.set(s * 0.215, 0.355, -0.03);
     headPivot.add(pivot);
-    part(cone(0.09, 0.27), M.furMid, 'head', pivot).position.y = 0.13;
-    const inner = part(cone(0.055, 0.2), M.cream, 'head', pivot);
-    inner.position.set(0, 0.12, 0.02);
-    inner.castShadow = false;
-    pivot.rotation.z = s * -0.28;
+    part(cone(0.092, 0.28), M.furMid, 'head', pivot).position.y = 0.13;
+    soft(cone(0.058, 0.21), M.cream, 'head', pivot).position.set(0, 0.115, 0.022);
+    pivot.rotation.z = s * -0.3;
     ears.push({ pivot, side: s });
   });
 
-  // ---------------- CAP (sized to fit the head) ----------------
+  // ---------------- CAP (navy police cap with gold trim) ----------------
   const capPivot = new THREE.Group();
   capPivot.position.set(0.01, 0.35, -0.01);
-  capPivot.rotation.z = 0.1;
+  capPivot.rotation.z = 0.08;
   capPivot.rotation.x = -0.12;
   headPivot.add(capPivot);
-
-  // dome: half sphere, radius 0.35 (head radius 0.34)
-  const dome = part(new THREE.SphereGeometry(0.35, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.navy, 'cap', capPivot);
-  dome.scale.set(1, 0.55, 1);
-  const band = part(new THREE.CylinderGeometry(0.35, 0.35, 0.075, 24), M.navyDark, 'cap', capPivot);
-  band.position.y = -0.005;
-  const trim = part(new THREE.TorusGeometry(0.35, 0.009, 6, 30), M.gold, 'cap', capPivot);
+  // soft lathe dome: band edge, puffed crown, slightly flattened top
+  const dome = part(latheGeo([[0.352, -0.02], [0.36, 0.02], [0.385, 0.07], [0.395, 0.12], [0.375, 0.175], [0.3, 0.215], [0.17, 0.235], [0, 0.24]], 26), M.navy, 'cap', capPivot);
+  dome.scale.set(1, 0.9, 1.02);
+  // band
+  part(new THREE.CylinderGeometry(0.356, 0.352, 0.075, 28), M.navyDark, 'cap', capPivot).position.y = 0.0;
+  // gold cord above the band
+  const trim = part(new THREE.TorusGeometry(0.352, 0.011, 6, 32), M.gold, 'cap', capPivot);
   trim.rotation.x = Math.PI / 2;
-  trim.position.y = 0.04;
-  // flat brim in front
-  const brim = part(sphere(0.39, 18), M.visor, 'cap', capPivot);
-  brim.scale.set(1.0, 0.055, 0.6);
-  brim.position.set(0, -0.035, 0.16);
-  const brimTrim = part(new THREE.TorusGeometry(0.3, 0.012, 6, 22, Math.PI), M.gold, 'cap', capPivot);
-  brimTrim.rotation.x = Math.PI / 2;
-  brimTrim.position.set(0, -0.01, 0.28);
+  trim.position.y = 0.045;
+  // flat visor, tilted slightly down
+  const brim = part(new THREE.CylinderGeometry(0.3, 0.32, 0.028, 24, 1, false, Math.PI - 0.95, 1.9), M.visor, 'cap', capPivot);
+  brim.scale.set(1, 1, 0.72);
+  brim.position.set(0, -0.02, 0.1);
+  brim.rotation.x = 0.16;
+  // gold visor trim arc
+  const brimTrim = soft(new THREE.TorusGeometry(0.315, 0.013, 6, 24, 1.9), M.gold, 'cap', capPivot);
+  brimTrim.rotation.x = Math.PI / 2 - 0.16;
+  brimTrim.rotation.z = Math.PI + 0.95;
+  brimTrim.position.set(0, -0.008, 0.1);
   // front badge
-  const badge = part(new THREE.OctahedronGeometry(0.055, 0), M.gold, 'cap', capPivot);
-  badge.position.set(0, 0.1, 0.33);
-  badge.scale.set(0.9, 1.1, 0.5);
+  const badge = part(new THREE.OctahedronGeometry(0.06, 0), M.gold, 'cap', capPivot);
+  badge.position.set(0, 0.125, 0.385);
+  badge.scale.set(0.9, 1.15, 0.45);
+  const badgeGem = soft(sphere(0.022, 8), M.amber, 'cap', capPivot);
+  badgeGem.position.set(0, 0.125, 0.405);
 
-  // ---------------- FLUFFY TAIL ----------------
+  // ---------------- FLUFFY TAIL (bushy, curls up behind, tip sways to the side) ----------------
   const tailSegments = [];
+  // local -Y direction of the chain; rotating the pivot by +2.0 rad about X
+  // points that "down" axis back behind him and slightly up, so the hooked
+  // tail never dips into the floor.
+  const TAIL_BASE = 2.0;
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, -0.03, -0.22);
+  tailPivot.position.set(0, -0.05, -0.2);
+  tailPivot.rotation.x = TAIL_BASE;
   body.add(tailPivot);
   let parent = tailPivot;
   [
-    { r: 0.075, len: 0.14, m: M.furDark },
-    { r: 0.09, len: 0.14, m: M.furMid },
-    { r: 0.105, len: 0.0, m: M.cream }
+    { r: 0.06, len: 0.08, m: M.furDark },
+    { r: 0.08, len: 0.09, m: M.furMid },
+    { r: 0.07, len: 0.06, m: M.furMid },
+    { r: 0.075, len: 0.0, m: M.cream }
   ].forEach((spec, i) => {
     const seg = new THREE.Group();
-    seg.position.y = i === 0 ? 0 : -0.15;
+    seg.position.y = i === 0 ? 0 : -0.115;
     parent.add(seg);
-    const m = spec.len ? part(capsule(spec.r, spec.len), spec.m, 'tail', seg) : part(sphere(spec.r, 12), spec.m, 'tail', seg);
-    m.position.y = spec.len ? -0.11 : -0.06;
+    let m;
+    if (spec.len) {
+      m = part(new THREE.CapsuleGeometry(spec.r, spec.len, 6, 12), spec.m, 'tail', seg);
+      m.position.y = -spec.len * 0.5 - 0.02;
+    } else {
+      m = part(sphere(spec.r, 14), spec.m, 'tail', seg);
+      m.position.set(0, -0.04, 0);
+      m.scale.set(1.0, 1.25, 1.0);
+    }
+    // each segment curls back inward a little so the tail makes a soft hook
+    seg.rotation.x = i === 0 ? 0 : -0.8;
     tailSegments.push(seg);
     parent = seg;
   });
-  const tailHandle = new THREE.Mesh(sphere(0.13, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  const tailHandle = new THREE.Mesh(sphere(0.11, 8), new THREE.MeshBasicMaterial({ visible: false }));
   tailHandle.userData.part = 'tail';
-  tailHandle.position.y = -0.2;
+  tailHandle.position.y = -0.14;
   tailSegments[1].add(tailHandle);
 
   // ---------------- BURDEN BOX ----------------
   const box = new THREE.Group();
-  box.position.set(0, 0.12, 0.3);
+  box.position.set(0, 0.12, 0.32);
   box.visible = false;
   body.add(box);
-  part(new THREE.BoxGeometry(0.32, 0.2, 0.26), mat(0xb98b5e, 0.85), 'box', box).position.y = 0.1;
-  const f1 = part(new THREE.BoxGeometry(0.25, 0.04, 0.2), mat(0x5aa9ff, 0.6), 'box', box);
+  part(new THREE.BoxGeometry(0.34, 0.2, 0.26), mat(0xb98b5e, 0.85), 'box', box).position.y = 0.1;
+  const f1 = part(new THREE.BoxGeometry(0.27, 0.04, 0.2), mat(0x5aa9ff, 0.6), 'box', box);
   f1.position.set(-0.01, 0.22, 0);
   f1.rotation.y = 0.15;
-  const f2 = part(new THREE.BoxGeometry(0.23, 0.035, 0.19), mat(0xff7f6b, 0.6), 'box', box);
+  const f2 = part(new THREE.BoxGeometry(0.24, 0.035, 0.19), mat(0xff7f6b, 0.6), 'box', box);
   f2.position.set(0.02, 0.255, 0.01);
   f2.rotation.y = -0.12;
 
@@ -398,14 +470,14 @@ window.createWolfModel = function () {
 
     const t = T;
     const breath = Math.sin(elapsed * 2.3);
-    t.bodyY = breath * 0.007;
-    t.bodyRX = 0.04 + breath * 0.012;
-    t.bodyRZ = Math.sin(elapsed * 0.9) * 0.02;
-    t.headRX = Math.sin(elapsed * 1.5) * 0.025;
-    t.headRY = Math.sin(elapsed * 0.75) * 0.06;
-    t.headRZ = 0.04;
-    t.lShX = 0.05; t.lShZ = -0.28; t.lElX = -0.18;
-    t.rShX = 0.05; t.rShZ = 0.28; t.rElX = -0.18;
+    t.bodyY = breath * 0.006;
+    t.bodyRX = 0.035 + breath * 0.01;
+    t.bodyRZ = Math.sin(elapsed * 0.9) * 0.015;
+    t.headRX = Math.sin(elapsed * 1.5) * 0.02;
+    t.headRY = Math.sin(elapsed * 0.75) * 0.05;
+    t.headRZ = 0.035;
+    t.lShX = 0.05; t.lShZ = -0.3; t.lElX = -0.2;
+    t.rShX = 0.05; t.rShZ = 0.3; t.rElX = -0.2;
     t.lHipX = 0; t.rHipX = 0; t.lKneeX = 0; t.rKneeX = 0;
     t.earDroop = 0.06;
     t.lidY = blinking ? 1.25 : 0.3;
@@ -499,7 +571,6 @@ window.createWolfModel = function () {
       t.lShX = 0.2; t.rShX = 0.2; t.lElX = -0.55; t.rElX = -0.55;
       blushTarget = 0.6;
     } else if (state === 'scratch') {
-      // raises a hind leg to scratch an ear, head tilting happily
       const s = Math.sin(elapsed * 12);
       t.bodyRZ = s * 0.05;
       t.headRZ = -0.16; t.headRX = -0.12;
@@ -516,7 +587,6 @@ window.createWolfModel = function () {
       t.lShX = -0.4; t.rShX = -0.4; t.lElX = -0.6; t.rElX = -0.6;
       wagAmp = 0.08;
     } else if (state === 'sit') {
-      // bottom on the floor, forelegs straight, front feet forward
       t.lHipX = -1.15; t.rHipX = -1.15;
       t.lKneeX = 1.35; t.rKneeX = 1.35;
       t.lShX = -0.2; t.rShX = -0.2;
@@ -524,7 +594,6 @@ window.createWolfModel = function () {
       t.headRX = 0.04;
       wagAmp = 0.22; wagSpeed = 2.6;
     } else if (state === 'bow') {
-      // modest bow: bends forward, ears down, paws tucked — "thank you thank you"
       t.bodyRX = 0.45;
       t.headRX = 0.5; t.headRZ = 0.05;
       t.lidY = 0.95; t.browTilt = 0.5; t.earDroop = 0.35;
@@ -534,7 +603,6 @@ window.createWolfModel = function () {
       blushTarget = 0.5;
       wagAmp = 0.12; wagSpeed = 3; tailDroop = 0.3;
     } else if (state === 'drive') {
-      // sitting in the car, paws on the wheel, nervous little eyes forward
       t.lHipX = -1.0; t.rHipX = -1.0;
       t.lKneeX = 1.2; t.rKneeX = 1.2;
       t.lShX = -1.25; t.rShX = -1.25; t.lShZ = -0.34; t.rShZ = 0.34;
@@ -554,7 +622,7 @@ window.createWolfModel = function () {
     }
 
     const k = Math.min(1, dt * 9);
-    body.position.y = 0.335 + t.bodyY + hopY - sitT * 0.13;
+    body.position.y = 0.345 + t.bodyY + hopY - sitT * 0.13;
     body.rotation.x = t.bodyRX;
     body.rotation.z = t.bodyRZ;
     squash += (0 - squash) * Math.min(1, dt * 7);
@@ -578,7 +646,7 @@ window.createWolfModel = function () {
     ease(legL.knee.rotation, 'x', t.lKneeX); ease(legR.knee.rotation, 'x', t.rKneeX);
 
     ears.forEach((e) => {
-      e.pivot.rotation.z += ((e.side * -0.28 + t.earDroop * e.side + earTwitch * e.side * 0.5) - e.pivot.rotation.z) * k;
+      e.pivot.rotation.z += ((e.side * -0.3 + t.earDroop * e.side + earTwitch * e.side * 0.5) - e.pivot.rotation.z) * k;
       e.pivot.rotation.x += (t.earDroop * 0.5 - e.pivot.rotation.x) * k;
     });
     lids.forEach((lid) => { lid.scale.y += (t.lidY - lid.scale.y) * Math.min(1, dt * 22); });
@@ -592,10 +660,11 @@ window.createWolfModel = function () {
     tongue.scale.y += (0.6 - tongue.scale.y) * k;
     const wag = Math.sin(elapsed * wagSpeed) * wagAmp;
     tailSegments.forEach((seg, i) => {
-      seg.rotation.x += (1.95 + tailCurl * (i === 0 ? 0.3 : 0.15) - seg.rotation.x) * k;
-      seg.rotation.z += (wag * (i === 0 ? 0.5 : 0.3) - seg.rotation.z) * k;
+      const base = i === 0 ? 0 : -0.8 - tailCurl * 0.2 - tailDroop * 0.5; // negative = tip curls back up
+      seg.rotation.x += (base - seg.rotation.x) * k;
+      seg.rotation.z += ((wag * (i === 0 ? 0.5 : 0.3) + (i > 0 ? -0.12 : 0)) - seg.rotation.z) * k;
     });
-    tailPivot.rotation.x += (-tailDroop - tailPivot.rotation.x) * k;
+    tailPivot.rotation.x += ((TAIL_BASE + tailDroop * 0.9) - tailPivot.rotation.x) * k;
 
     if (heart.visible) {
       heart.position.y = 1.1 + Math.sin(elapsed * 3) * 0.05;

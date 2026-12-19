@@ -513,14 +513,13 @@
   for (const k in zones) zones[k].group.visible = (k === 'living');
   const visited = {};
 
-  const WOLF_SCALE = 1.25;     // chibi model ~1.35 tall at 1.0; 1.25 reads better on phones
+  const WOLF_SCALE = 1.2;      // chibi model ~1.22 tall at 1.0
   const wolf = window.createWolfModel();
   wolf.root.scale.setScalar(WOLF_SCALE);
   scene.add(wolf.root);
 
   const wolfPos = new THREE.Vector3(0, 0, 0.6);
   let wolfYaw = 0; // model front is +Z
-  let faceCamTimer = 0;    // idle: gently turn toward the camera
 
   // Soft blob shadow under the wolf
   const blobCanvas = document.createElement('canvas');
@@ -2116,16 +2115,9 @@
     // ear twitches and tail sway, so he stays exactly where the player left him.
     idleAction = null;
 
-    // when standing still, gently turn to face the camera so he is always "present"
-    if (wolf.getState() === 'idle' && !walkTarget && !isSleeping && !driving && !modalOpen) {
-      faceCamTimer -= dt;
-      if (faceCamTimer <= 0) {
-        faceCamTimer = 0.35;
-        const camDirYaw = Math.atan2(camState.focus.x - camera.position.x, camState.focus.z - camera.position.z);
-        const diff = ((camDirYaw - wolfYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        wolfYaw += diff * 0.12;
-      }
-    }
+    // NOTE: he does not turn on his own while standing. His facing only changes
+    // when the player walks him somewhere (and a few explicit actions like
+    // sleeping in bed or being startled from behind).
 
     wolf.root.position.set(wolfPos.x, 0, wolfPos.z);
     wolf.root.rotation.y = wolfYaw;
@@ -2313,6 +2305,7 @@
     part: (p) => handlePart(p, null),
     camera, scene, wolf, room,
     wolfPos: () => ({ x: wolfPos.x, z: wolfPos.z }),
+    wolfYaw: () => wolfYaw,
     walkInfo: () => ({ active: !!walkTarget, x: walkTarget ? walkTarget.x : null, z: walkTarget ? walkTarget.z : null, stuckT: walkStuckT }),
     goTo: (x, z) => { walkTarget = null; idleAction = null; const t = resolveTarget(x, z); walkTarget = { x: t.x, z: t.z, arriving: null }; walkLastDist = null; walkStuckT = 0; return t; },
     buy: (shopId, itemId) => {
