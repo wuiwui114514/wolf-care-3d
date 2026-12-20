@@ -124,3 +124,58 @@ body.playing-game1 .series-return:not(.hidden) { display:flex !important; align-
   .episode-viewport { height:31dvh; min-height:160px; }
   .episode-panel { padding:8px; }
 }
+
+/* Mobile episodes use the same full-screen game framing as chapter one. */
+@media (max-width:760px) {
+  .episode-shell { position:fixed; inset:0; min-height:0; height:100dvh; padding:0; overflow:hidden; background:#11131c; }
+  .episode-header { position:absolute; z-index:7; top:env(safe-area-inset-top,0px); left:0; right:0; width:auto; margin:0; padding:10px 12px; grid-template-columns:auto 1fr auto; gap:9px; background:linear-gradient(180deg,rgba(12,14,22,.88),rgba(12,14,22,.48)); backdrop-filter:blur(8px); }
+  .episode-back { min-height:44px; border-radius:18px; padding:8px 14px; font-size:14px; }
+  .episode-number { font-size:12px; }
+  .episode-header h1 { margin-top:2px; font-size:20px; }
+  .episode-status { padding:8px 11px; font-size:12px; }
+  .episode-layout { position:absolute; inset:0; display:block; width:100%; height:100%; margin:0; }
+  .episode-viewport { position:absolute; inset:0; width:100%; height:100%; min-height:0; max-height:none; border:0; border-radius:0; box-shadow:none; }
+  #episode-canvas { width:100%; height:100%; }
+  .episode-overlay-note { top:calc(env(safe-area-inset-top,0px) + 76px); max-width:calc(100% - 34px); padding:7px 12px; font-size:12px; }
+  .episode-panel { position:absolute; z-index:6; left:10px; right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); width:auto; max-height:48dvh; overflow-y:auto; overscroll-behavior:contain; margin:0; padding:13px; border-radius:22px; background:linear-gradient(180deg,rgba(30,33,45,.9),rgba(20,23,32,.96)); border:1px solid rgba(255,255,255,.2); box-shadow:0 10px 34px rgba(0,0,0,.34); backdrop-filter:blur(12px); }
+  .episode-description { min-height:0; max-height:4.9em; overflow-y:auto; margin:0 0 9px; font-size:14px; line-height:1.55; }
+  .episode-meter-wrap { margin:0 0 9px; font-size:12px; }
+  .episode-meter { height:9px; }
+  .episode-meter-wrap b { font-size:14px; }
+  .episode-controls { gap:9px; }
+  .episode-objective { display:flex; flex-direction:column; gap:3px; }
+  .episode-objective b { font-size:14px; }
+  .episode-objective small { color:#d0ccd1; font-size:11px; line-height:1.4; }
+  .episode-action-row { gap:8px; }
+  .episode-action { flex:1 1 100%; min-height:62px; border-radius:16px; padding:12px 14px; font-size:15px; }
+  .episode-action-row .episode-action { flex-basis:calc(50% - 4px); }
+  .episode-control-hint,.episode-help { font-size:11px; }
+  .episode-shell[data-episode="2"][data-phase="patrol"] .episode-panel,
+  .episode-shell[data-episode="2"][data-phase="chase"] .episode-panel { max-height:25dvh; padding:10px 12px; }
+  .episode-shell[data-episode="2"][data-phase="patrol"] .episode-description,
+  .episode-shell[data-episode="2"][data-phase="chase"] .episode-description { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .episode-shell[data-episode="2"] .episode-control-hint,
+  .episode-shell[data-episode="2"] .episode-help { display:none; }
+  .episode-shell[data-episode="2"][data-phase="patrol"] .episode-objective small,
+  .episode-shell[data-episode="2"][data-phase="chase"] .episode-objective small { display:none; }
+  .episode-shell[data-episode="2"][data-phase="patrol"] .episode-action,
+  .episode-shell[data-episode="2"][data-phase="chase"] .episode-action { min-height:54px; }
+  .episode-joystick { left:14px; bottom:calc(env(safe-area-inset-bottom,0px) + 29dvh); width:136px; height:136px; border-width:2px; background:radial-gradient(circle at 50% 44%,rgba(255,255,255,.25),rgba(18,21,34,.8) 72%); box-shadow:0 8px 26px rgba(0,0,0,.42),inset 0 0 20px rgba(0,0,0,.36); }
+  .episode-joy-knob { width:58px; height:58px; margin:-29px 0 0 -29px; }
+  .episode-joystick span { bottom:8px; font-size:11px; }
+  .episode-shell[data-episode="2"][data-phase="interrogation"] .episode-panel,
+  .episode-shell[data-episode="2"][data-phase="result"] .episode-panel { max-height:54dvh; }
+  .episode-shell[data-episode="3"] .episode-panel { max-height:52dvh; }
+  .dark-items { gap:8px; }
+  .dark-item { min-height:48px; border-radius:13px; font-size:12px; }
+  .episode-shell[data-episode="3"] .episode-action { min-height:60px; font-size:14px; }
+}
+@media (max-width:380px) {
+  .episode-back { padding:7px 10px; font-size:12px; }
+  .episode-header h1 { font-size:17px; }
+  .episode-status { padding:7px 8px; font-size:10px; }
+  .episode-shell[data-episode="2"][data-phase="patrol"] .episode-panel,
+  .episode-shell[data-episode="2"][data-phase="chase"] .episode-panel { max-height:28dvh; }
+  .episode-joystick { width:120px; height:120px; }
+  .episode-joy-knob { width:52px; height:52px; margin:-26px 0 0 -26px; }
+}

@@ -89,6 +89,8 @@
   }
   function openEpisode(which) {
     episode = Number(which);
+    shell.dataset.episode = String(episode);
+    shell.dataset.phase = episode === 2 ? explore.phase : 'story';
     document.body.classList.remove('collection-home', 'playing-game1');
     document.body.classList.add('playing-episode');
     $('collection-app').classList.remove('hidden');
@@ -165,6 +167,7 @@
   returnButton.addEventListener('click', backToCollection);
 
   function renderExploreControls() {
+    shell.dataset.phase = explore.phase;
     const mobileMove = explore.phase === 'patrol' || explore.phase === 'chase';
     joystick.classList.toggle('hidden', !mobileMove);
     stick.active = false; stick.x = 0; stick.y = 0; joyKnob.style.transform = 'translate(0px,0px)';
