@@ -37,7 +37,11 @@
   if (!['patrol', 'interrogation', 'chase', 'result'].includes(explore.phase)) explore.phase = 'patrol';
   if (!Number.isFinite(explore.questions)) explore.questions = 0;
   if (!Number.isFinite(explore.routeStress)) explore.routeStress = 0;
-  let dark = readStore(STORE3, { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' });
+  let dark = readStore(STORE3, { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, playerX: 0, playerZ: 3.5, yaw: 0, pitch: 0, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' });
+  if (!Number.isFinite(dark.playerX)) dark.playerX = 0;
+  if (!Number.isFinite(dark.playerZ)) dark.playerZ = 3.5;
+  if (!Number.isFinite(dark.yaw)) dark.yaw = 0;
+  if (!Number.isFinite(dark.pitch)) dark.pitch = 0;
   const weapons = ['晾衣架', '木棍', '巴掌', '砖头', '木板', '平底锅', '大声责骂'];
   const keys = { ArrowUp: 'forward', KeyW: 'forward', ArrowDown: 'back', KeyS: 'back', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
 
@@ -115,10 +119,13 @@
       } else {
         if (!darkWorld) darkWorld = window.WolfEpisodeScenes.createDarkRoom();
         activeWorld = darkWorld;
+        yaw = dark.yaw; pitch = dark.pitch;
+        activeWorld.setCamera(dark.playerX, dark.playerZ, yaw, pitch);
         syncDarkWorld();
         renderDarkControls();
         setEpisodeCopy(dark.line);
-        $('episode-help').textContent = '3D 房间剧情：可拖动画面观察。包含压迫、恐吓与非血腥伤害暗示；可以随时返回合集。';
+        overlayNote.textContent = dark.ended ? '结局 · 仍可环顾房间' : '第一人称 · 左下摇杆移动，拖动场景转头';
+        $('episode-help').textContent = '左下摇杆在家中移动，拖动画面转头；卧室、客厅和厨房可以步行穿行。';
       }
       updateHeader();
       resizeCanvas();
@@ -138,6 +145,11 @@
   }
   function backToCollection() {
     if (episode === 2) { explore.yaw = yaw; explore.pitch = pitch; save(); }
+    if (episode === 3 && darkWorld) {
+      const metrics = darkWorld.getMetrics();
+      dark.playerX = metrics.player.x; dark.playerZ = metrics.player.z; dark.yaw = yaw; dark.pitch = pitch;
+      darkWorld.setMoveInput(0, 0); save();
+    }
     episode = 0;
     activeWorld = null;
     cancelAnimationFrame(raf);
@@ -210,7 +222,7 @@
     joyKnob.style.transform = 'translate(' + Math.round(dx) + 'px,' + Math.round(dy) + 'px)';
   }
   joystick.addEventListener('pointerdown', (event) => {
-    if (episode !== 2 || !['patrol', 'chase'].includes(explore.phase)) return;
+    if ((episode !== 2 && episode !== 3) || (episode === 2 && !['patrol', 'chase'].includes(explore.phase)) || (episode === 3 && dark.ended)) return;
     event.preventDefault(); event.stopPropagation();
     stick.active = true; stick.pointerId = event.pointerId;
     if (joystick.setPointerCapture) joystick.setPointerCapture(event.pointerId);
@@ -281,7 +293,8 @@
     save(); setEpisodeCopy(explore.line); renderExploreControls();
   }
   window.addEventListener('keydown', (event) => {
-    if (episode !== 2 || !['patrol', 'chase'].includes(explore.phase) || !keys[event.code]) return;
+    const canMove = episode === 2 ? ['patrol', 'chase'].includes(explore.phase) : episode === 3 && !dark.ended;
+    if (!canMove || !keys[event.code]) return;
     event.preventDefault(); held.add(keys[event.code]);
   });
   window.addEventListener('keyup', (event) => { if (keys[event.code]) held.delete(keys[event.code]); });
@@ -301,13 +314,22 @@
       pitch = Math.max(-.7, Math.min(.7, pitch - dy * .003));
       explore.yaw = yaw; explore.pitch = pitch;
       activeWorld.setCamera(explore.playerX, explore.playerZ, yaw, pitch);
-    } else if (activeWorld.orbit) activeWorld.orbit(dx, dy);
+    } else if (episode === 3) {
+      yaw -= dx * .004;
+      pitch = Math.max(-.72, Math.min(.72, pitch - dy * .003));
+      dark.yaw = yaw; dark.pitch = pitch;
+      activeWorld.setLook(yaw, pitch);
+    }
   });
   const stopPointerLook = () => { pointerLook = null; };
   episodeViewport.addEventListener('pointerup', stopPointerLook);
   episodeViewport.addEventListener('pointercancel', stopPointerLook);
 
   function renderDarkControls() {
+    shell.dataset.phase = dark.ended ? 'ending' : 'story';
+    joystick.classList.toggle('hidden', !!dark.ended);
+    stick.active = false; stick.x = 0; stick.y = 0; joyKnob.style.transform = 'translate(0px,0px)';
+    if (activeWorld && activeWorld.setMoveInput) activeWorld.setMoveInput(0, 0);
     if (dark.ended) { renderDarkEnding(); return; }
     if (dark.day < 12) {
       const options = weapons.map((weapon) => `<button class="dark-item ${dark.selected === weapon ? 'selected' : ''}" data-weapon="${weapon}">${weapon}</button>`).join('');
@@ -322,9 +344,10 @@
       controls.querySelector('[data-dark="use"]').addEventListener('click', useDarkItem);
       controls.querySelector('[data-dark="advance"]').addEventListener('click', advanceDarkDay);
     } else if (!dark.knifeTaken) {
-      controls.innerHTML = `<div class="day-twelve-knife"><span>🍽️</span><div><b>厨房 · 抽屉</b><small>今天，抽屉里有一样不该拿的东西</small></div></div>
-        <div class="episode-action-row"><button class="episode-action danger" data-dark="take-knife">去厨房打开抽屉</button><button class="episode-action secondary" data-dark="spare">转身离开</button></div>
-        <p class="episode-control-hint">只有第十二天可以进入厨房抽屉；后续画面会以黑屏文字处理。</p>`;
+      const nearDrawer = !!(darkWorld && darkWorld.getMetrics().nearDrawer);
+      controls.innerHTML = `<div class="day-twelve-knife"><span>🍽️</span><div><b>厨房 · 抽屉</b><small>${nearDrawer ? '抽屉就在你面前' : '走进厨房，靠近柜台抽屉'}</small></div></div>
+        <div class="episode-action-row"><button class="episode-action danger" data-dark="take-knife" ${nearDrawer ? '' : 'disabled'}>${nearDrawer ? '打开抽屉' : '先走到厨房'}</button><button class="episode-action secondary" data-dark="spare">转身离开</button></div>
+        <p class="episode-control-hint">用左下摇杆穿过走廊，到厨房柜台前操作。</p>`;
       controls.querySelector('[data-dark="take-knife"]').addEventListener('click', takeDarkKnife);
       controls.querySelector('[data-dark="spare"]').addEventListener('click', spareEnding);
     } else {
@@ -337,6 +360,10 @@
   }
   function takeDarkKnife() {
     if (dark.day !== 12 || dark.ended) return;
+    if (!darkWorld || !darkWorld.getMetrics().nearDrawer) {
+      overlayNote.textContent = '走到厨房柜台前，靠近抽屉';
+      return;
+    }
     dark.knifeTaken = true;
     dark.line = '你走进厨房，拉开抽屉。身后传来一声轻响——狼警官已经躲进卧室与书房之间最隐秘的角落。';
     save(); setEpisodeCopy(dark.line); overlayNote.textContent = '第十二天 · 厨房';
@@ -379,6 +406,8 @@
   function darkEnding() {
     if (dark.day !== 12 || !dark.knifeTaken || dark.ended) return;
     dark.ended = true; dark.endingType = 'fatal';
+    joystick.classList.add('hidden'); resetStick();
+    if (darkWorld) darkWorld.setMoveInput(0, 0);
     dark.line = '门在你身后轻轻合上。后来，再没有人听见狼警官的脚步声。\n\n这不是胜利，也没有人能把这十二天收回。';
     save(); updateHeader(); controls.innerHTML = '';
     if (darkWorld) { darkWorld.showRoom(); darkWorld.setFatal(); }
@@ -397,6 +426,8 @@
     if (dark.day !== 12 || dark.ended) return;
     const hadKnife = !!dark.knifeTaken;
     dark.ended = true; dark.endingType = 'spared';
+    joystick.classList.add('hidden'); resetStick();
+    if (darkWorld) darkWorld.setMoveInput(0, 0);
     dark.line = hadKnife
       ? '你把刀放在地上，退回门外。很久以后，狼警官终于抬起头。\n\n他没有立刻原谅你，但今晚，他还活着。'
       : '你没有打开抽屉，转身离开了房间。很久以后，狼警官才从角落里抬起头。\n\n他没有立刻原谅你，但今晚，他还活着。';
@@ -413,10 +444,10 @@
     controls.querySelector('[data-dark="back"]').addEventListener('click', backToCollection);
   }
   function restartDark() {
-    dark = { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' };
+    dark = { day: 1, pressure: 0, selected: '', usedToday: false, ended: false, playerX: 0, playerZ: 3.5, yaw: 0, pitch: 0, line: '第一天。屋里安静得让人不安，狼警官站在门边，小心地观察你的脸色。' };
     try { localStorage.removeItem(STORE3); } catch (_) {}
     fade.classList.add('hidden'); overlayNote.textContent = ''; updateHeader(); setEpisodeCopy(dark.line);
-    if (darkWorld) { darkWorld.setDay(1, 0); darkWorld.showRoom(); darkWorld.setSelected(''); }
+    if (darkWorld) { darkWorld.setCamera(dark.playerX, dark.playerZ, 0, 0); darkWorld.setDay(1, 0); darkWorld.showRoom(); darkWorld.setSelected(''); }
     renderDarkControls();
   }
 
@@ -492,8 +523,30 @@
       explore.yaw = yaw; explore.pitch = pitch;
       explore.saveTimer = (explore.saveTimer || 0) + dt;
       if (explore.saveTimer > 1.5) { explore.saveTimer = 0; save(); }
+    } else if (episode === 3) {
+      const canMove = !dark.ended;
+      let inputX = stick.active ? stick.x : 0;
+      let inputY = stick.active ? stick.y : 0;
+      inputX += (held.has('right') ? 1 : 0) - (held.has('left') ? 1 : 0);
+      inputY += (held.has('forward') ? 1 : 0) - (held.has('back') ? 1 : 0);
+      const inputMagnitude = Math.hypot(inputX, inputY);
+      if (inputMagnitude > 1) { inputX /= inputMagnitude; inputY /= inputMagnitude; }
+      activeWorld.setMoveInput(canMove ? inputX : 0, canMove ? inputY : 0);
     }
     activeWorld.update(dt, elapsed, { trust: episode === 2 ? explore.trust : 20, burden: episode === 3 ? dark.pressure * 7 : 0 });
+    if (episode === 3) {
+      const metrics = activeWorld.getMetrics();
+      dark.playerX = metrics.player.x; dark.playerZ = metrics.player.z;
+      yaw = activeWorld.camera.rotation.y; pitch = activeWorld.camera.rotation.x;
+      dark.yaw = yaw; dark.pitch = pitch;
+      const takeDrawer = controls.querySelector('[data-dark="take-knife"]');
+      if (takeDrawer) {
+        takeDrawer.disabled = !metrics.nearDrawer;
+        takeDrawer.textContent = metrics.nearDrawer ? '打开抽屉' : '先走到厨房';
+      }
+      dark.saveTimer = (dark.saveTimer || 0) + dt;
+      if (dark.saveTimer > 1.5) { dark.saveTimer = 0; save(); }
+    }
     renderer.render(activeWorld.scene, activeWorld.camera);
     raf = requestAnimationFrame(frame);
   }

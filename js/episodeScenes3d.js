@@ -288,87 +288,111 @@
   }
 
   function createDarkRoom() {
-    const scene = new T.Scene(); scene.background = new T.Color(0x15131b); scene.fog = new T.Fog(0x15131b, 14, 34);
-    const camera = new T.PerspectiveCamera(49, 1, .1, 100);
-    const roomCamera = new T.Vector3(0, 6.4, 11.5), roomLook = new T.Vector3(0, 1.15, -1.1);
-    const kitchenCamera = new T.Vector3(14, 5.3, 10.5), kitchenLook = new T.Vector3(14, 1.2, -1.2);
-    camera.position.copy(roomCamera); camera.lookAt(roomLook);
-    const hemi = new T.HemisphereLight(0xb1bdd2, 0x251c24, .64); scene.add(hemi);
-    const moon = new T.DirectionalLight(0x8896ba, .45); moon.position.set(-4, 8, 3); scene.add(moon);
-    const practical = pointLamp(scene, [-3.8, 2.8, -2.4], 0xe4ab76, .5, 9);
-    const deskLamp = pointLamp(scene, [4.4, 2.2, -2], 0xa5b7e0, .18, 7);
-    const floorMat = mat(0x383139), wallMat = mat(0x4b4145), innerWall = mat(0x5a4c4b), darkTrim = mat(0x29242b), wood = mat(0x6d5248), mattress = mat(0x8b8790), blanket = mat(0x454c60);
-    const bedGroup = new T.Group(); bedGroup.name = 'bedroom'; scene.add(bedGroup);
-    box(bedGroup, [12, .2, 10], [0, -.1, 0], floorMat, 'room-floor');
-    box(bedGroup, [.2, 4.2, 10], [-6, 2, 0], wallMat);
-    box(bedGroup, [.2, 4.2, 10], [6, 2, 0], wallMat);
-    box(bedGroup, [12, 4.2, .2], [0, 2, -5], innerWall);
-    box(bedGroup, [3.2, 3.1, .2], [-1.1, 1.55, 4.9], wallMat);
-    box(bedGroup, [3.2, 3.1, .2], [4.4, 1.55, 4.9], wallMat);
-    box(bedGroup, [2.4, .22, 3.4], [-3.5, .4, -1.8], wood, 'bed-frame');
-    box(bedGroup, [2.28, .25, 3.25], [-3.5, .62, -1.8], mattress, 'mattress');
-    box(bedGroup, [2.3, .08, 1.25], [-3.5, .79, -2.75], blanket);
-    box(bedGroup, [.95, .2, .55], [-3.5, .79, -.55], mat(0xc7c0b4));
-    box(bedGroup, [2.65, .12, .18], [-3.5, .95, -3.55], wood);
-    // Study desk and a tall bookcase form the other hiding corner.
-    box(bedGroup, [2.25, .15, .9], [3.15, .95, -2.2], wood, 'study-desk');
-    box(bedGroup, [.12, .9, .12], [2.15, .48, -1.9], darkTrim); box(bedGroup, [.12, .9, .12], [4.15, .48, -1.9], darkTrim);
-    box(bedGroup, [.65, .035, .42], [3.2, 1.05, -2.2], mat(0x293548));
-    box(bedGroup, [.18, 2.7, 1.15], [5.05, 1.35, -3.55], wood, 'bookcase');
-    for (let y = .65; y < 2.6; y += .62) box(bedGroup, [.22, .055, 1.12], [5.04, y, -3.55], darkTrim);
-    for (let i = 0; i < 9; i++) box(bedGroup, [.08 + (i%3)*.025, .4 + (i%2)*.08, .11], [4.91, .9 + Math.floor(i/3)*.62, -4.0 + (i%3)*.36], mat([0x48505f,0x71604d,0x706579][i%3]));
-    // Small objects and lamp pools for depth.
-    box(bedGroup, [1.9, .18, .85], [-2.5, .5, 2.6], wood, 'prop-table');
+    const scene = new T.Scene();
+    scene.background = new T.Color(0x15131b);
+    scene.fog = new T.Fog(0x15131b, 18, 46);
+    const camera = new T.PerspectiveCamera(72, 1, .08, 90);
+    camera.rotation.order = 'YXZ';
+    let playerX = 0, playerZ = 3.5, moveX = 0, moveY = 0;
+    let yaw = 0, pitch = 0, fatal = false;
+    camera.position.set(playerX, 1.62, playerZ);
+    camera.rotation.set(0, 0, 0);
+
+    // Reuse the same recognizable home room as chapter one, then connect a kitchen wing.
+    const home = window.createRoomEnvironment(scene);
+    home.lights.hemi.intensity = .34;
+    home.lights.dir.intensity = .32;
+    home.lights.rim.intensity = .18;
+    home.lights.lampLight.intensity = .92;
+    const hemi = new T.HemisphereLight(0x8992ad, 0x201b22, .16); scene.add(hemi);
+    const moon = new T.DirectionalLight(0x7f8aa8, .18); moon.position.set(-4, 8, 3); scene.add(moon);
+    const kitchenLamp = pointLamp(scene, [14, 3.2, .2], 0xf1d09a, .62, 11);
+    const darkFloor = mat(0x3e3940), wallMat = mat(0x4b4145), trim = mat(0x332d34), wood = mat(0x6d5248);
+
+    // Short hallway joins the shared living room to the kitchen; all spaces are walkable.
+    box(scene, [5.4, .18, 2.5], [7.3, -.1, 0], darkFloor, 'home-hall-floor');
+    box(scene, [5.4, 3.8, .16], [7.3, 1.8, -1.28], wallMat, 'home-hall-wall');
+    box(scene, [5.4, 3.8, .16], [7.3, 1.8, 1.28], wallMat, 'home-hall-wall');
+    box(scene, [10, .2, 10], [14, -.1, 0], darkFloor, 'kitchen-floor');
+    box(scene, [10, 4.1, .18], [14, 2, -5], wallMat, 'kitchen-back-wall');
+    box(scene, [10, 4.1, .18], [14, 2, 5], wallMat, 'kitchen-front-wall');
+    for (const z of [-3.2, 3.2]) box(scene, [.18, 4.1, 3.6], [9, 2, z], wallMat, 'kitchen-side-wall');
+    box(scene, [.18, 4.1, 10], [19, 2, 0], wallMat, 'kitchen-east-wall');
+    box(scene, [5.5, .95, .95], [14, .48, -2.5], wood, 'kitchen-counter');
+    box(scene, [5.55, .08, 1], [14, 1, -2.5], mat(0x77706f));
+    const drawer = new T.Group(); drawer.position.set(14, .75, -1.99); scene.add(drawer);
+    box(drawer, [1.5, .28, .09], [0, 0, 0], mat(0x52423e), 'kitchen-drawer');
+    box(drawer, [.25, .045, .06], [0, .02, .07], mat(0xc0a26a, .35, { metalness: .5 }));
+    const knifeGroup = new T.Group(); knifeGroup.position.set(14, 1.1, -2.48); scene.add(knifeGroup); knifeGroup.visible = false;
+    const blade = new T.Mesh(new T.BoxGeometry(.58, .035, .16), mat(0xb7c2cc, .26, { metalness: .82 })); blade.position.x = .21; blade.rotation.y = -.08; knifeGroup.add(blade);
+    const handle = new T.Mesh(new T.BoxGeometry(.3, .07, .12), mat(0x40302b)); handle.position.x = -.21; knifeGroup.add(handle);
+    box(scene, [1.3, 1.1, .5], [10.3, .55, -3.55], mat(0x48434b), 'refrigerator');
+
+    // The prop table keeps the story objects from the existing chapter-three choices.
     const propTable = new T.Group(); propTable.position.set(-2.5, .61, 2.55); scene.add(propTable);
+    box(propTable, [1.9, .18, .85], [0, -.11, 0], wood, 'prop-table');
     const weaponIds = ['晾衣架','木棍','巴掌','砖头','木板','平底锅','大声责骂'];
     const props = {};
     weaponIds.forEach((id, i) => { props[id] = makeWeapon(propTable, id, [((i%4)-1.5)*.37, 0, Math.floor(i/4)*.34]); props[id].visible = i < 6 || id === '大声责骂'; });
-    // Dim door, frame and edge trim.
-    box(bedGroup, [1.55, 2.9, .12], [0, 1.45, -4.82], mat(0x292a35), 'back-door');
-    box(bedGroup, [.15, .15, .09], [.56, 1.4, -4.72], mat(0x98815c, .4, { metalness: .25 }));
-    // Separate kitchen set. It is shown by moving the 3D camera there on day twelve.
-    const kitchen = new T.Group(); kitchen.position.x = 14; kitchen.name = 'kitchen'; scene.add(kitchen);
-    box(kitchen, [10, .2, 10], [0, -.1, 0], mat(0x3e3940), 'kitchen-floor');
-    box(kitchen, [10, 4.1, .18], [0, 2, -5], wallMat);
-    box(kitchen, [.18, 4.1, 10], [-5, 2, 0], wallMat); box(kitchen, [.18, 4.1, 10], [5, 2, 0], wallMat);
-    box(kitchen, [5.5, .95, .95], [0, .48, -2.5], wood, 'kitchen-counter');
-    box(kitchen, [5.55, .08, 1], [0, 1, -2.5], mat(0x77706f));
-    const drawer = new T.Group(); drawer.position.set(0, .75, -1.99); kitchen.add(drawer);
-    box(drawer, [1.5, .28, .09], [0, 0, 0], mat(0x52423e), 'drawer-front');
-    box(drawer, [.25, .045, .06], [0, .02, .07], mat(0xc0a26a, .35, { metalness: .5 }));
-    const knifeGroup = new T.Group(); knifeGroup.position.set(0, 1.1, -2.48); kitchen.add(knifeGroup); knifeGroup.visible = false;
-    const blade = new T.Mesh(new T.BoxGeometry(.58, .035, .16), mat(0xb7c2cc, .26, { metalness: .82 })); blade.position.x = .21; blade.rotation.y = -.08; knifeGroup.add(blade);
-    const handle = new T.Mesh(new T.BoxGeometry(.3, .07, .12), mat(0x40302b)); handle.position.x = -.21; knifeGroup.add(handle);
-    box(kitchen, [1.3, 1.1, .5], [-3.7, .55, -3.55], mat(0x48434b), 'refrigerator');
-    const kitchenLight = pointLamp(kitchen, [0, 3.3, .2], 0xf1d09a, .65, 11);
+
     const wolf = wolfActor(.7); scene.add(wolf.root);
-    let wolfGoal = new T.Vector3(0, 0, -2.4), fatal = false, transitionView = false;
-    function moveCamera() {
-      const dest = transitionView ? kitchenCamera : roomCamera;
-      const look = transitionView ? kitchenLook : roomLook;
-      camera.position.lerp(dest, .16);
-      camera.lookAt(look);
-    }
+    let wolfGoal = new T.Vector3(.15, 0, -3.1);
     function setDay(day, pressure) {
       fatal = false; wolf.root.visible = true;
-      if (day < 12) knifeGroup.visible = false;
       if (day >= 8) wolfGoal.set(4.85, 0, -3.72);
       else if (day >= 4) wolfGoal.set(-5.05, 0, -3.72);
       else wolfGoal.set(.15, 0, -3.1);
       wolf.setState(day >= 4 ? 'shy' : 'idle', 0);
-      practical.intensity = Math.max(.12, .55 - (pressure || 0) * .028);
-      deskLamp.intensity = .12 + Math.min(.35, (pressure || 0) * .018);
-      kitchenLight.intensity = transitionView ? 1.05 : .45;
+      home.lights.hemi.intensity = Math.max(.18, .38 - (pressure || 0) * .012);
+      home.lights.dir.intensity = Math.max(.12, .34 - (pressure || 0) * .016);
+      home.lights.lampLight.intensity = .86 - (pressure || 0) * .025;
+      kitchenLamp.intensity = Math.max(.18, .55 - (pressure || 0) * .018);
       drawer.position.z = -1.99;
+    }
+    function isWalkable(x, z) {
+      const inLivingRoom = Math.hypot(x, z) <= 5.95;
+      const inHall = x >= 4.8 && x <= 9.55 && Math.abs(z) <= 1.05;
+      const inKitchen = x >= 9.55 && x <= 18.55 && Math.abs(z) <= 4.55;
+      return inLivingRoom || inHall || inKitchen;
+    }
+    const blockers = [
+      [-4.0, -1.25, -4.1, -.95], // bed
+      [2.0, 3.85, -.55, 1.05], // living-room table
+      [1.45, 3.4, -3.55, -1.85], // chore pile
+      [-3.65, -1.35, 1.95, 3.2], // story props
+      [11.15, 16.85, -3.22, -1.72], // kitchen counter
+      [9.75, 10.9, -4.15, -3.0] // refrigerator
+    ];
+    function collides(x, z) {
+      const r = .34;
+      if (!isWalkable(x, z)) return true;
+      if (x > 5.95 && x < 9.55 && Math.abs(z) > .98) return true;
+      if (x > 5.65 && x < 6.35 && Math.abs(z) > 1.38) return true;
+      if (x > 8.65 && x < 9.35 && Math.abs(z) > 1.38) return true;
+      return blockers.some(([x1, x2, z1, z2]) => x + r > x1 && x - r < x2 && z + r > z1 && z - r < z2);
+    }
+    function getMetrics() {
+      const kitchenDistance = Math.hypot(playerX - 14, playerZ + 1.99);
+      return { player: { x: playerX, z: playerZ }, room: playerX >= 9.55 ? 'kitchen' : playerX > 4.8 && Math.abs(playerZ) < 1.1 ? 'hall' : 'living', nearDrawer: kitchenDistance < 1.2 };
+    }
+    function setCamera(x, z, viewYaw, viewPitch) {
+      playerX = Number.isFinite(x) ? x : 0;
+      playerZ = Number.isFinite(z) ? z : 3.5;
+      yaw = Number.isFinite(viewYaw) ? viewYaw : 0;
+      pitch = Number.isFinite(viewPitch) ? viewPitch : 0;
+      camera.position.set(playerX, 1.62, playerZ);
+      camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
     }
     return {
       scene, camera, wolf,
       resize(w, h) { camera.aspect = w / Math.max(1,h); camera.updateProjectionMatrix(); },
       setDay,
-      orbit(dx, dy) {
-        if (transitionView) return;
-        roomCamera.x = Math.max(-4.2, Math.min(4.2, roomCamera.x + dx * .018));
-        roomCamera.z = Math.max(8.2, Math.min(15.5, roomCamera.z + dy * .02));
+      setMoveInput(x, y) { moveX = x; moveY = y; },
+      getMetrics,
+      setCamera,
+      setLook(viewYaw, viewPitch) {
+        yaw = viewYaw; pitch = Math.max(-.72, Math.min(.72, viewPitch));
+        camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
       },
       setSelected(id) {
         Object.keys(props).forEach((key) => {
@@ -380,22 +404,30 @@
       reactToPressure(id) {
         if (id === '大声责骂') wolf.setState('shy', 1.4);
         else wolf.reactHit();
-        practical.intensity = .18;
-        setTimeout(() => { practical.intensity = .48; }, 260);
+        home.lights.lampLight.intensity = .24;
+        setTimeout(() => { home.lights.lampLight.intensity = .68; }, 260);
       },
       showKitchen(openDrawer) {
-        transitionView = true;
         knifeGroup.visible = !!openDrawer;
         drawer.position.z = openDrawer ? -1.72 : -1.99;
       },
-      showRoom() {
-        transitionView = false; roomCamera.copy(new T.Vector3(0, 6.4, 11.5)); roomLook.copy(new T.Vector3(0, 1.15, -1.1));
-        kitchenLight.intensity = .45;
-      },
-      setFatal() { fatal = true; wolf.root.visible = false; transitionView = false; },
-      setSpared() { fatal = false; wolf.root.visible = true; transitionView = false; wolf.setState('shy', 0); },
+      showRoom() { kitchenLamp.intensity = .55; },
+      setFatal() { fatal = true; wolf.root.visible = false; },
+      setSpared() { fatal = false; wolf.root.visible = true; wolf.setState('shy', 0); },
       update(dt, elapsed, stats) {
-        moveCamera();
+        const magnitude = Math.hypot(moveX, moveY);
+        const ix = magnitude > 1 ? moveX / magnitude : moveX;
+        const iy = magnitude > 1 ? moveY / magnitude : moveY;
+        if (!fatal && magnitude > .01) {
+          const speed = 2.65;
+          const dx = (-Math.sin(yaw) * iy + Math.cos(yaw) * ix) * speed * dt;
+          const dz = (-Math.cos(yaw) * iy - Math.sin(yaw) * ix) * speed * dt;
+          if (!collides(playerX + dx, playerZ)) playerX += dx;
+          if (!collides(playerX, playerZ + dz)) playerZ += dz;
+        }
+        camera.position.set(playerX, 1.62 + Math.abs(Math.sin(elapsed * 8) * magnitude) * .018, playerZ);
+        camera.rotation.order = 'YXZ'; camera.rotation.set(pitch, yaw, 0);
+        home.update(dt, elapsed, true);
         if (!fatal) {
           const dx = wolfGoal.x - wolf.root.position.x, dz = wolfGoal.z - wolf.root.position.z;
           const dist = Math.hypot(dx, dz);

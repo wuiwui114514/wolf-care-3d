@@ -369,6 +369,37 @@ auditWolf('street');
   if (wolfBounds2.isEmpty() || !Number.isFinite(wolfBounds2.min.x)) { problems++; console.log('  PROBLEM: episode 2 wolf model bounds invalid'); }
 
   darkWorld.resize(390, 300);
+  darkWorld.setCamera(0, 3.5, 0, 0);
+  darkWorld.setMoveInput(0, 1);
+  for (let i = 0; i < 170; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  darkWorld.setLook(-Math.PI / 2, 0);
+  darkWorld.setMoveInput(0, 1);
+  for (let i = 170; i < 269; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  darkWorld.setLook(Math.PI, 0);
+  darkWorld.setMoveInput(0, 1);
+  for (let i = 269; i < 357; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  darkWorld.setLook(-Math.PI / 2, 0);
+  darkWorld.setMoveInput(0, 1);
+  for (let i = 357; i < 597; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  darkWorld.setLook(0, 0);
+  darkWorld.setMoveInput(0, 1);
+  for (let i = 597; i < 632; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  const homeWalkMetrics = darkWorld.getMetrics();
+  if (homeWalkMetrics.room !== 'kitchen' || !homeWalkMetrics.nearDrawer) {
+    problems++; console.log('  PROBLEM: episode 3 first-person movement cannot reach the kitchen drawer |', JSON.stringify(homeWalkMetrics));
+  }
+  darkWorld.setCamera(0, 3.5, 0, 0);
+  darkWorld.setMoveInput(1, 0);
+  for (let i = 0; i < 240; i++) darkWorld.update(1 / 60, i / 60, { trust: 20, burden: 0 });
+  darkWorld.setMoveInput(0, 0);
+  if (darkWorld.getMetrics().player.x > 5.95) {
+    problems++; console.log('  PROBLEM: episode 3 player crossed the living-room boundary without taking the hallway');
+  }
   for (let day = 1; day <= 12; day++) {
     darkWorld.setDay(day, day - 1);
     darkWorld.setSelected(day < 12 ? '砖头' : '');
